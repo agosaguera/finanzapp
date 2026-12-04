@@ -517,3 +517,55 @@ input[type="text"], input[type="email"], input[type="password"], input[type="dat
 @media (prefers-reduced-motion: reduce) {
   .cajon, .velo, .acordeon > summary::after { transition: none; }
 }
+
+/* ===================== Versión 5 ===================== */
+[hidden] { display: none !important; }
+
+/* Botón grande "Empezar un ciclo nuevo" */
+.boton-nuevo-ciclo {
+  font: inherit; color: var(--texto); text-align: left; cursor: pointer; width: 100%;
+  flex-direction: row; align-items: center; gap: 14px; padding: 16px;
+  background: var(--tarjeta); border: 2px solid var(--marca-suave);
+}
+.boton-nuevo-ciclo .mas {
+  width: 48px; height: 48px; flex: none; border-radius: 16px; display: grid; place-items: center;
+  background: var(--marca); color: var(--marca-texto); font-size: 1.8rem; font-weight: 700; line-height: 1;
+  box-shadow: 0 6px 14px -6px var(--marca);
+}
+.boton-nuevo-ciclo b { display: block; font-size: 1.05rem; font-weight: 800; }
+.boton-nuevo-ciclo small { display: block; color: var(--suave); font-size: 0.85rem; line-height: 1.3; margin-top: 2px; }
+.boton-nuevo-ciclo .flecha, .ciclos .flecha { font-size: 1.5rem; color: var(--marca); line-height: 1; }
+.boton-nuevo-ciclo:active { transform: scale(0.99); background: var(--campo); }
+.boton-nuevo-ciclo:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+
+/* Historial de ciclos agrupado por año */
+.ciclos li[data-ciclo] { cursor: pointer; }
+.ciclos li.elegida { background: var(--campo); }
+.lista li.anio, .lista li.dia {
+  border-top: 0; padding: 6px 10px; margin-top: 8px; border-radius: 10px; background: var(--campo);
+  font-size: 0.8rem; font-weight: 700; color: var(--suave); justify-content: space-between;
+}
+.lista li.anio:first-child, .lista li.dia:first-child { margin-top: 0; }
+.lista li.anio + li, .lista li.dia + li { border-top: 0; }
+.lista li.dia span { color: var(--texto); font-size: 0.9rem; }
+.lista li.dia small { font-weight: 600; }
+.pastilla { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--activo); font-size: 0.72rem; font-weight: 700; vertical-align: middle; }
+
+/* Plata para repartir, en el formulario del ciclo */
+.reparto { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--campo); }
+.reparto .fila { display: flex; justify-content: space-between; gap: 10px; font-size: 0.95rem; }
+.reparto .fila strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reparto .fila.total { border-top: 1px solid var(--borde); padding-top: 8px; margin-top: 2px; font-weight: 700; }
+.reparto .fila.total strong { font-size: 1.15rem; }
+.reparto .ayuda-lista { margin: 2px 0 0; }
+.ver-fijos summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--marca); }
+.ver-fijos .lista { margin-top: 6px; font-size: 0.9rem; }
+.ver-fijos .lista li { padding: 6px 0; }
+strong.negativo { color: var(--rojo-tinta); }
+
+/* Compras en cuotas */
+.bloque-cuotas { padding: 12px; border-radius: 16px; background: var(--marca-suave); }
+.bloque-cuotas .vista-previa { margin: 0; }
+.segmentado label { text-align: center; }
+select.invalido { border-color: var(--error); outline: 2px solid var(--error); }
+.campos-ciclo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; }

@@ -4,6 +4,8 @@
 // categorías con presupuesto propio. El fin del ciclo anterior se calcula
 // solo (el día antes de este cobro).
 // También sirve para corregir la cotización o el presupuesto de un ciclo.
+// Versión 5: botón "Empezar un ciclo nuevo", historial por año (tocás uno
+// para corregirlo), nombres con año y cuánto hay para repartir.
 // =====================================================================
 
 const NUEVO = "__nuevo__";
@@ -11,6 +13,9 @@ let ciclos = [];          // ciclos_con_fin, del más nuevo al más viejo
 let categoriasPres = [];  // nombres de las categorías con presupuesto propio
 let presupuestos = [];    // todas las filas de presupuestos
 let nombreTocado = false; // si escribiste el nombre a mano, no lo piso
+let cicloEnForm = null;   // NUEVO, el nombre del ciclo que corregís, o null (cerrado)
+let movsReparto = [];     // fijos e ingresos, para calcular lo disponible
+let cambiosReparto = [];  // cambios de monto de esos fijos
 
 function fechaCorta(iso) {
   if (!iso) return "";
@@ -18,10 +23,11 @@ function fechaCorta(iso) {
   return `${d}/${m}`;
 }
 
+// "Ciclo Diciembre 2026": con año, así no se confunde con el del año que viene
 function nombreSugerido(iso) {
   if (!iso) return "";
   const mes = new Date(iso + "T12:00:00").toLocaleString("es-AR", { month: "long" });
-  return "Ciclo " + mes.charAt(0).toUpperCase() + mes.slice(1);
+  return "Ciclo " + mes.charAt(0).toUpperCase() + mes.slice(1) + " " + iso.slice(0, 4);
 }
 
 // Como leerMonto, pero acepta 0 (un presupuesto puede ser cero)
@@ -33,67 +39,115 @@ function leerPresupuesto(texto) {
 }
 
 function mensajeCiclo(texto, tipo) {
-  const p = $("ciclo-mensaje");
+  // Con el formulario cerrado, el aviso va debajo del botón
+  const p = $("form-ciclo").hidden ? $("ciclo-aviso") : $("ciclo-mensaje");
   p.textContent = texto;
   p.className = "mensaje " + (tipo || "");
-  p.hidden = false;
+  p.hidden = !texto;
 }
 
 async function abrirCiclo() {
   $("ciclo-mensaje").hidden = true;
-  const [c, cat, pres] = await Promise.all([
+  $("ciclo-aviso").hidden = true;
+  const [c, cat, pres, movs, camb] = await Promise.all([
     db.from("ciclos_con_fin").select("*").order("fecha_inicio", { ascending: false }),
     db.from("categorias").select("nombre").eq("tiene_presupuesto", true).eq("activa", true).order("nombre"),
     db.from("presupuestos").select("ciclo, categoria, monto"),
+    db.from("movimientos")
+      .select("id, detalle, categoria, tipo, fijo_variable, modalidad, monto, divisa, fecha_inicio, fecha_fin")
+      .or("fijo_variable.eq.Fijo,tipo.eq.Ingreso"),
+    db.from("cambios_monto").select("*"),
   ]);
   if (c.error || cat.error || pres.error) {
+    cicloEnForm = null;
+    $("form-ciclo").hidden = true;
     mensajeCiclo("No pude leer los ciclos. Probá de nuevo en un rato.", "error");
     return;
   }
   ciclos = c.data;
   categoriasPres = cat.data.map((x) => x.nombre);
   presupuestos = pres.data;
+  movsReparto = movs.error ? [] : movs.data;
+  cambiosReparto = camb.error ? [] : camb.data;
 
-  // Lista de ciclos con sus fechas
+  const actual = ciclos.find((x) => x.en_curso);
+  $("ciclo-bajada").textContent = actual
+    ? `En curso: ${etiquetaCiclo(actual.nombre, actual.fecha_inicio)}, desde el ${fechaCorta(actual.fecha_inicio)}`
+    : "Todavía no hay ciclos.";
+
+  // Historial: agrupado por año, el más nuevo arriba
+  let anio = null;
   $("lista-ciclos").innerHTML = ciclos.length
-    ? ciclos.map((x) => `
-      <li>
+    ? ciclos.map((x) => {
+      const a = x.fecha_inicio.slice(0, 4);
+      const titulo = a !== anio ? `<li class="anio">${a}</li>` : "";
+      anio = a;
+      return titulo + `
+      <li data-ciclo="${escapar(x.nombre)}" role="button" tabindex="0" class="${cicloEnForm === x.nombre ? "elegida" : ""}">
         <div class="crece">
-          <strong>${escapar(x.nombre)}</strong>
-          <small>${fechaCorta(x.fecha_inicio)} – ${x.en_curso ? "en curso" : fechaCorta(x.fecha_fin)}</small>
+          <strong>${escapar(etiquetaCiclo(x.nombre, x.fecha_inicio))}${x.en_curso ? ' <span class="pastilla">en curso</span>' : ""}</strong>
+          <small>${fechaCorta(x.fecha_inicio)} – ${x.en_curso ? "hoy" : fechaCorta(x.fecha_fin)} · US$ 1 = ${formatearMonto(Number(x.cotizacion), "ARS")}</small>
         </div>
-        <span class="importe">US$ 1 = ${formatearMonto(Number(x.cotizacion), "ARS")}</span>
-      </li>`).join("")
+        <span class="flecha" aria-hidden="true">›</span>
+      </li>`;
+    }).join("")
     : '<li class="vacio">Sin datos todavía.</li>';
 
-  // Selector: ciclo nuevo o uno existente para corregir
-  $("ciclo-elegido").innerHTML =
-    `<option value="${NUEVO}">Nuevo ciclo (cobré)</option>` +
-    ciclos.map((x) => `<option value="${escapar(x.nombre)}">Corregir ${escapar(x.nombre)}</option>`).join("");
-  $("ciclo-elegido").value = NUEVO;
-  prepararFormulario();
+  // Si el formulario estaba abierto, se vuelve a preparar (por ejemplo, después de guardar)
+  if (cicloEnForm === NUEVO || ciclos.some((x) => x.nombre === cicloEnForm)) prepararFormulario();
+  else cerrarFormCiclo();
   abrirFijos();
   abrirCategorias();
 }
 
+function abrirFormCiclo(cual) {
+  cicloEnForm = cual;
+  $("ciclo-aviso").hidden = true;
+  $("ciclo-mensaje").hidden = true;
+  prepararFormulario();
+  $("form-ciclo").hidden = false;
+  $("boton-nuevo-ciclo").hidden = cual === NUEVO;
+  document.querySelectorAll("#lista-ciclos li[data-ciclo]").forEach((li) => li.classList.toggle("elegida", li.dataset.ciclo === cual));
+  $("form-ciclo").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function cerrarFormCiclo() {
+  cicloEnForm = null;
+  $("form-ciclo").hidden = true;
+  $("boton-nuevo-ciclo").hidden = false;
+  document.querySelectorAll("#lista-ciclos li.elegida").forEach((li) => li.classList.remove("elegida"));
+}
+
+$("boton-nuevo-ciclo").addEventListener("click", () => abrirFormCiclo(NUEVO));
+$("boton-cerrar-ciclo").addEventListener("click", cerrarFormCiclo);
+$("lista-ciclos").addEventListener("click", (e) => {
+  const li = e.target.closest("li[data-ciclo]");
+  if (li) abrirFormCiclo(li.dataset.ciclo);
+});
+$("lista-ciclos").addEventListener("keydown", (e) => {
+  const li = e.target.closest("li[data-ciclo]");
+  if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirFormCiclo(li.dataset.ciclo); }
+});
+
 function prepararFormulario() {
-  const elegido = $("ciclo-elegido").value;
-  const esNuevo = elegido === NUEVO;
+  const esNuevo = cicloEnForm === NUEVO;
   $("bloque-ciclo-nuevo").hidden = !esNuevo;
   $("boton-guardar-ciclo").textContent = esNuevo ? "Guardar ciclo nuevo" : "Guardar cambios";
 
   let origen;   // de qué ciclo salen los montos que se muestran
   if (esNuevo) {
+    $("ciclo-form-titulo").textContent = "Ciclo nuevo";
     $("ciclo-fecha").value = hoy();
     nombreTocado = false;
     $("ciclo-nombre").value = nombreSugerido(hoy());
     $("ciclo-cotizacion").value = "";
     origen = ciclos[0];  // el más reciente: el presupuesto se copia de ahí
     $("presupuesto-origen").textContent = origen
-      ? `Copiado de ${origen.nombre}. Cambiá lo que necesites.`
+      ? `Copiado de ${etiquetaCiclo(origen.nombre, origen.fecha_inicio)}. Cambiá lo que necesites.`
       : "";
   } else {
-    origen = ciclos.find((x) => x.nombre === elegido);
+    origen = ciclos.find((x) => x.nombre === cicloEnForm);
+    $("ciclo-form-titulo").textContent = "Corregir " + etiquetaCiclo(origen.nombre, origen.fecha_inicio);
     $("ciclo-cotizacion").value = formatearNumero(Number(origen.cotizacion));
     $("presupuesto-origen").textContent = "";
   }
@@ -103,11 +157,99 @@ function prepararFormulario() {
     const valor = fila ? formatearNumero(Number(fila.monto)) : "";
     return `
       <label class="campo-presupuesto">
-        <span>${escapar(cat)}</span>
+        <span>${escapar(conEmoji(cat))}</span>
         <input type="text" inputmode="decimal" autocomplete="off" data-categoria="${escapar(cat)}" value="${valor}" placeholder="—">
       </label>`;
   }).join("");
   actualizarTotal();
+}
+
+// ---------------------------------------------------------- cuánto hay para repartir
+// Hace la misma cuenta que la vista resumen_ciclo, pero acá en el celu,
+// así funciona también para un ciclo que todavía no guardaste.
+
+// Monto de un movimiento en un ciclo que empieza en "inicio" (con su cambio de precio)
+function montoEnCiclo(m, inicio) {
+  const c = cambiosReparto
+    .filter((x) => x.movimiento_id === m.id && x.desde <= inicio)
+    .sort((a, b) => (a.desde < b.desde ? 1 : -1))[0];
+  return Number(c ? c.monto : m.monto);
+}
+
+// Ingresos y fijos que tocan el período [inicio, fin]
+function cuentasDelPeriodo(inicio, fin, cotizacion) {
+  let ingresos = 0, fijos = 0;
+  const listaFijos = [];
+  movsReparto.forEach((m) => {
+    if (m.fecha_inicio > fin || (m.fecha_fin && m.fecha_fin < inicio)) return;
+    if (m.fijo_variable === "Variable" && m.tipo !== "Ingreso") return;
+    const monto = montoEnCiclo(m, inicio);
+    const ars = m.divisa === "USD" ? monto * (cotizacion || 0) : monto;
+    if (m.tipo === "Ingreso") ingresos += ars;
+    else { fijos += ars; listaFijos.push({ m, monto, ars }); }
+  });
+  listaFijos.sort((a, b) => b.ars - a.ars);
+  return { ingresos, fijos, listaFijos };
+}
+
+// Inicio y fin del período del formulario (como fin_calculo de la vista)
+function periodoDelForm() {
+  if (cicloEnForm === NUEVO) {
+    const inicio = $("ciclo-fecha").value;
+    return inicio ? { inicio, fin: sumarDias(sumarMeses(inicio, 1), -1) } : null;
+  }
+  const c = ciclos.find((x) => x.nombre === cicloEnForm);
+  return c ? { inicio: c.fecha_inicio, fin: c.fin_calculo } : null;
+}
+
+function actualizarReparto(totalPresupuesto) {
+  const p = periodoDelForm();
+  const escrita = leerMonto($("ciclo-cotizacion").value);
+  const cotizacion = escrita || (ciclos[0] ? Number(ciclos[0].cotizacion) : 0);
+  if (!p) {
+    ["reparto-ingresos", "reparto-fijos", "reparto-disponible", "reparto-libre"].forEach((id) => { $(id).textContent = "…"; });
+    $("reparto-ayuda").textContent = "Poné el día que cobraste para calcularlo.";
+    return;
+  }
+  const r = cuentasDelPeriodo(p.inicio, p.fin, cotizacion);
+  const avisos = [];
+  let ingresos = r.ingresos;
+  $("reparto-ingresos-etiqueta").textContent = "Ingresos del ciclo";
+  // Ciclo nuevo sin el sueldo cargado: se estima con lo que entró el ciclo anterior
+  if (cicloEnForm === NUEVO && ingresos === 0 && ciclos[0]) {
+    const ant = ciclos[0];
+    const fin = ant.en_curso ? sumarDias(p.inicio, -1) : ant.fecha_fin;
+    ingresos = cuentasDelPeriodo(ant.fecha_inicio, fin, Number(ant.cotizacion)).ingresos;
+    if (ingresos) {
+      $("reparto-ingresos-etiqueta").textContent = "Ingresos (estimado)";
+      avisos.push("Todavía no cargaste el ingreso de este ciclo: uso lo que entró el ciclo anterior. Cuando lo cargues en Cargar → Ingreso, se actualiza.");
+    }
+  }
+  if (!escrita && r.listaFijos.some((x) => x.m.divisa === "USD"))
+    avisos.push("Los fijos en dólares usan el dólar del último ciclo hasta que escribas la cotización.");
+
+  const disponible = ingresos - r.fijos;
+  $("reparto-ingresos").textContent = formatearPesos(ingresos);
+  $("reparto-fijos").textContent = "−" + formatearPesos(r.fijos);
+  $("reparto-disponible").textContent = formatearPesos(disponible);
+  $("reparto-disponible").className = disponible < -0.5 ? "negativo" : "";
+  $("reparto-lista-fijos").innerHTML = r.listaFijos.length
+    ? r.listaFijos.map(({ m, monto, ars }) => `
+      <li>
+        <div class="crece"><strong>${escapar(m.detalle)}</strong>
+          <small>${escapar(conEmoji(m.categoria))}${m.modalidad === "Cuota" ? " · cuota hasta " + fechaCorta(m.fecha_fin) : ""}${m.divisa === "USD" ? " · " + formatearMonto(monto, "USD") : ""}</small></div>
+        <span class="importe">${formatearPesos(ars)}</span>
+      </li>`).join("")
+    : '<li class="vacio">No hay fijos en este ciclo.</li>';
+  if (totalPresupuesto !== null) {
+    const libre = disponible - totalPresupuesto;
+    $("reparto-libre").textContent = formatearPesos(libre);
+    $("reparto-libre").className = libre < -0.5 ? "negativo" : "";
+    if (libre < -0.5) avisos.push("Repartiste más de lo disponible: bajá alguna categoría.");
+  } else {
+    $("reparto-libre").textContent = "…";
+  }
+  $("reparto-ayuda").textContent = avisos.join(" ");
 }
 
 // 45000 → "45.000" ; 6.5 → "6,50" (como lo escribirías vos)
@@ -125,22 +267,21 @@ function actualizarTotal() {
     else if (v) total += v;
   });
   $("presupuesto-total").textContent = hayError ? "revisá los montos en rojo" : formatearMonto(total, "ARS");
+  actualizarReparto(hayError ? null : total);
 }
 
-$("ciclo-elegido").addEventListener("change", () => {
-  $("ciclo-mensaje").hidden = true;
-  prepararFormulario();
-});
 $("campos-presupuesto").addEventListener("input", actualizarTotal);
 $("ciclo-nombre").addEventListener("input", () => { nombreTocado = true; });
 $("ciclo-fecha").addEventListener("change", () => {
   if (!nombreTocado) $("ciclo-nombre").value = nombreSugerido($("ciclo-fecha").value);
+  actualizarTotal();
 });
+$("ciclo-cotizacion").addEventListener("input", actualizarTotal);
 
 $("form-ciclo").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const esNuevo = $("ciclo-elegido").value === NUEVO;
-  const nombre = esNuevo ? $("ciclo-nombre").value.trim() : $("ciclo-elegido").value;
+  const esNuevo = cicloEnForm === NUEVO;
+  const nombre = esNuevo ? $("ciclo-nombre").value.trim() : cicloEnForm;
   const fecha = $("ciclo-fecha").value;
   const cotizacion = leerMonto($("ciclo-cotizacion").value);
 
@@ -151,7 +292,7 @@ $("form-ciclo").addEventListener("submit", async (e) => {
     if (ciclos[0] && fecha <= ciclos[0].fecha_inicio)
       return mensajeCiclo(`El cobro tiene que ser después del último (${fechaCorta(ciclos[0].fecha_inicio)}).`, "error");
     if (ciclos.some((x) => x.nombre.toLowerCase() === nombre.toLowerCase()))
-      return mensajeCiclo(`Ya existe un ciclo llamado "${nombre}". Elegilo arriba para corregirlo.`, "error");
+      return mensajeCiclo(`Ya existe un ciclo llamado "${nombre}". Tocalo en el historial para corregirlo.`, "error");
   }
   if (cotizacion === null) return mensajeCiclo("Falta la cotización o no se entiende.", "error");
 
@@ -182,6 +323,7 @@ $("form-ciclo").addEventListener("submit", async (e) => {
       if (r3.error) return mensajeCiclo("No pude borrar los presupuestos vacíos: " + r3.error.message, "error");
     }
 
+    cicloEnForm = null;  // listo: se cierra el formulario
     await abrirCiclo();
     mensajeCiclo(esNuevo ? `Listo: ${nombre} empezó el ${fechaCorta(fecha)}.` : `Listo: ${nombre} actualizado.`, "ok");
   } finally {

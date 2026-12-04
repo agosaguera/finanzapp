@@ -47,9 +47,7 @@ async function abrirInicio() {
   if (!resumenes.some((x) => x.ciclo === cicloInicio)) {
     cicloInicio = (resumenes.find((x) => x.en_curso) || resumenes[0]).ciclo;
   }
-  $("inicio-ciclo").innerHTML = resumenes
-    .map((x) => `<option value="${escapar(x.ciclo)}">${escapar(x.ciclo)}${x.en_curso ? " (en curso)" : ""}</option>`)
-    .join("");
+  $("inicio-ciclo").innerHTML = opcionesCiclos(resumenes);
   $("inicio-ciclo").value = cicloInicio;
 
   mostrarUltimo(u);

@@ -79,34 +79,42 @@
         <div id="categoria-opciones" class="chips" role="listbox" aria-label="Categorías"></div>
       </div>
 
-      <div class="segmentado" role="radiogroup" aria-label="Fijo o variable">
+      <div class="segmentado" role="radiogroup" aria-label="Variable, fijo o en cuotas">
         <input type="radio" name="fijo-variable" id="fv-variable" value="Variable" checked>
         <label for="fv-variable">Variable</label>
         <input type="radio" name="fijo-variable" id="fv-fijo" value="Fijo">
         <label for="fv-fijo">Fijo</label>
+        <input type="radio" name="fijo-variable" id="fv-cuotas" value="Cuotas">
+        <label for="fv-cuotas">En cuotas</label>
       </div>
 
-      <!-- Solo para fijos -->
-      <fieldset id="bloque-fijo" hidden>
-        <div class="segmentado" role="radiogroup" aria-label="Modalidad">
-          <input type="radio" name="modalidad" id="mod-recurrente" value="Recurrente" checked>
-          <label for="mod-recurrente">Recurrente</label>
-          <input type="radio" name="modalidad" id="mod-cuota" value="Cuota">
-          <label for="mod-cuota">Cuota</label>
-        </div>
-        <label id="bloque-ultimo-pago" hidden>Último pago
-          <input type="date" id="fecha-fin">
-        </label>
-      </fieldset>
-
       <div class="dos-columnas">
-        <label>Fecha
+        <label id="etiqueta-fecha">Fecha
           <input type="date" id="fecha-inicio" required>
         </label>
         <label>Método de pago
-          <select id="metodo-pago"></select>
+          <select id="metodo-pago" required></select>
         </label>
       </div>
+
+      <!-- Solo para compras en cuotas (por ejemplo, con tarjeta de crédito) -->
+      <fieldset id="bloque-cuotas" class="bloque-cuotas" hidden>
+        <div class="dos-columnas">
+          <label>Cantidad de cuotas
+            <input type="text" id="cant-cuotas" inputmode="numeric" autocomplete="off" placeholder="Ej: 6">
+          </label>
+          <label>Último pago
+            <input type="date" id="fecha-fin">
+          </label>
+        </div>
+        <div class="segmentado chico" role="radiogroup" aria-label="El monto que escribiste es">
+          <input type="radio" name="monto-es" id="monto-es-cuota" value="cuota" checked>
+          <label for="monto-es-cuota">Monto por cuota</label>
+          <input type="radio" name="monto-es" id="monto-es-total" value="total">
+          <label for="monto-es-total">Monto total</label>
+        </div>
+        <p id="cuotas-vista" class="vista-previa" aria-live="polite"></p>
+      </fieldset>
 
       <label class="interruptor">
         <input type="checkbox" id="esencial">
@@ -118,7 +126,7 @@
       <p id="carga-mensaje" class="mensaje" aria-live="polite" hidden></p>
     </form>
 
-    <details class="tarjeta acordeon" data-recordar="movimientos-cargados" open>
+    <details class="tarjeta acordeon" data-recordar="movimientos-cargados">
       <summary><h2>Movimientos cargados</h2></summary>
       <div class="contenido">      <div class="segmentado chico" role="radiogroup" aria-label="Ordenar por">
         <input type="radio" name="orden-ultimos" id="orden-carga" value="carga" checked>
@@ -186,7 +194,7 @@
       </span>
     </button>
 
-    <details class="tarjeta acordeon" data-recordar="categorias-con-presupuesto" open>
+    <details class="tarjeta acordeon" data-recordar="categorias-con-presupuesto">
       <summary><h2>Categorías con presupuesto</h2></summary>
       <div class="contenido">      <ul id="lista-categorias" class="lista categorias"></ul>
       </div>
@@ -239,7 +247,7 @@
       </div>
     </details>
 
-    <details class="tarjeta acordeon" data-recordar="total-por-categoria" open>
+    <details class="tarjeta acordeon" data-recordar="total-por-categoria">
       <summary><h2>Total por categoría</h2></summary>
       <div class="contenido">      <ul id="barras-total" class="lista barras"></ul>
       </div>
@@ -280,14 +288,14 @@
       </div>
     </section>
 
-    <details class="tarjeta acordeon" data-recordar="reservas-por-categoria" open>
+    <details class="tarjeta acordeon" data-recordar="reservas-por-categoria">
       <summary><h2>Reservas por categoría</h2></summary>
       <div class="contenido">      <p class="ayuda ayuda-lista">Lo que te queda de cada una. Tocá una para ver sus gastos.</p>
       <ul id="semanal-categorias" class="lista semanas"></ul>
       </div>
     </details>
 
-    <details class="tarjeta acordeon" data-recordar="pozo-semanal" open>
+    <details class="tarjeta acordeon" data-recordar="pozo-semanal">
       <summary><h2>Pozo semanal</h2></summary>
       <div class="contenido">      <p class="ayuda ayuda-lista">Todo lo que no tiene categoría con presupuesto, semana por semana.</p>
       <ul id="lista-semanas" class="lista semanas"></ul>
@@ -329,7 +337,7 @@
       <p id="margen-ayuda" class="ayuda"></p>
     </section>
 
-    <details class="tarjeta acordeon" data-recordar="tus-cuotas" open>
+    <details class="tarjeta acordeon" data-recordar="tus-cuotas">
       <summary><h2>Tus cuotas</h2></summary>
       <div class="contenido">      <ul id="lista-cuotas" class="lista cuotas"></ul>
       </div>
@@ -347,21 +355,28 @@
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
       <h1>Ciclo y presupuesto</h1>
+      <p class="bajada" id="ciclo-bajada"></p>
     </header>
 
-    <details class="tarjeta acordeon" data-recordar="tus-ciclos">
-      <summary><h2>Tus ciclos</h2></summary>
-      <div class="contenido">      <ul id="lista-ciclos" class="lista"></ul>
-      </div>
-    </details>
+    <!-- Versión 5: botón grande para empezar un ciclo cuando cobrás -->
+    <button type="button" class="tarjeta boton-nuevo-ciclo" id="boton-nuevo-ciclo">
+      <span class="mas" aria-hidden="true">+</span>
+      <span class="crece">
+        <b>Empezar un ciclo nuevo</b>
+        <small>¿Cobraste? Cargá el día, el dólar y cómo repartís la plata.</small>
+      </span>
+      <span class="flecha" aria-hidden="true">›</span>
+    </button>
+    <p id="ciclo-aviso" class="mensaje ok" aria-live="polite" hidden></p>
 
-    <form id="form-ciclo" class="tarjeta" novalidate>
-      <label>¿Qué ciclo?
-        <select id="ciclo-elegido"></select>
-      </label>
+    <form id="form-ciclo" class="tarjeta" novalidate hidden>
+      <div class="barra">
+        <h2 id="ciclo-form-titulo">Ciclo nuevo</h2>
+        <button type="button" class="boton-chico" id="boton-cerrar-ciclo">Cerrar</button>
+      </div>
 
       <div id="bloque-ciclo-nuevo">
-        <div class="dos-columnas">
+        <div class="campos-ciclo">
           <label>Día que cobraste
             <input type="date" id="ciclo-fecha">
           </label>
@@ -375,14 +390,35 @@
         <input type="text" id="ciclo-cotizacion" inputmode="decimal" autocomplete="off" placeholder="Ej: 1.570">
       </label>
 
+      <!-- Versión 5: cuánto hay para repartir antes de armar el presupuesto -->
+      <section class="reparto" aria-label="Plata para repartir">
+        <div class="fila"><span id="reparto-ingresos-etiqueta">Ingresos del ciclo</span><strong id="reparto-ingresos">…</strong></div>
+        <div class="fila"><span>Fijos del ciclo</span><strong id="reparto-fijos">…</strong></div>
+        <details class="ver-fijos">
+          <summary>Ver cuáles son</summary>
+          <ul id="reparto-lista-fijos" class="lista"></ul>
+        </details>
+        <div class="fila total"><span>Disponible para repartir</span><strong id="reparto-disponible">…</strong></div>
+        <p id="reparto-ayuda" class="ayuda ayuda-lista"></p>
+      </section>
+
       <h2>Presupuesto por categoría</h2>
       <p id="presupuesto-origen" class="ayuda"></p>
       <div id="campos-presupuesto" class="campos-presupuesto"></div>
       <p class="total-presupuesto">Total: <strong id="presupuesto-total">$ 0,00</strong></p>
+      <p class="total-presupuesto">Te queda sin asignar: <strong id="reparto-libre">…</strong></p>
 
       <button type="submit" class="boton-principal" id="boton-guardar-ciclo">Guardar ciclo</button>
       <p id="ciclo-mensaje" class="mensaje" aria-live="polite" hidden></p>
     </form>
+
+    <details class="tarjeta acordeon" data-recordar="tus-ciclos">
+      <summary><h2>Historial de ciclos</h2></summary>
+      <div class="contenido">
+        <p class="ayuda ayuda-lista">Tocá uno para corregir su dólar o su presupuesto.</p>
+        <ul id="lista-ciclos" class="lista ciclos"></ul>
+      </div>
+    </details>
 
     <details class="tarjeta acordeon" data-recordar="categorias">
       <summary><h2>Categorías</h2></summary>
@@ -425,6 +461,7 @@
       <div class="contenido">      <p class="ayuda ayuda-lista">Tocá uno para cambiarle el monto o cancelarlo.</p>
       <ul id="lista-fijos" class="lista fijos"></ul>
       <p id="fijos-aviso" class="mensaje ok" aria-live="polite" hidden></p>
+      <button type="button" class="boton-chico" id="boton-cargar-variable" hidden>Cargarlo ahora como variable</button>
       </div>
     </details>
 
@@ -455,6 +492,17 @@
           <input type="date" id="fijo-fin">
         </label>
         <button type="button" class="boton-chico" id="boton-guardar-fin">Cancelar este fijo</button>
+      </fieldset>
+
+      <fieldset id="bloque-a-variable">
+        <p class="ayuda ayuda-lista">¿Ya no lo pagás siempre igual? Pasalo a variable: deja de sumar solo y lo cargás cada vez que lo pagues. Los ciclos anteriores no cambian.</p>
+        <div class="segmentado chico" role="radiogroup" aria-label="Desde cuándo es variable">
+          <input type="radio" name="a-variable-desde" id="a-variable-proximo" value="proximo" checked>
+          <label for="a-variable-proximo">Desde el próximo ciclo</label>
+          <input type="radio" name="a-variable-desde" id="a-variable-este" value="este">
+          <label for="a-variable-este">Desde este ciclo</label>
+        </div>
+        <button type="button" class="boton-chico" id="boton-a-variable">Pasar a variable</button>
       </fieldset>
 
       <fieldset>
