@@ -569,3 +569,11 @@ strong.negativo { color: var(--rojo-tinta); }
 .segmentado label { text-align: center; }
 select.invalido { border-color: var(--error); outline: 2px solid var(--error); }
 .campos-ciclo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; }
+
+/* Versión 5, corrección: método de pago con botones */
+.etiqueta { font-size: 0.875rem; color: var(--suave); }
+.metodo-fijo-texto { margin: -4px 0 0; font-size: 0.9rem; color: var(--suave); }
+.metodo-fijo-texto b { color: var(--texto); }
+#bloque-fijo { gap: 8px; }
+#metodo-opciones label { font-size: 0.9rem; padding: 10px 6px; }
+.segmentado.invalido { outline: 2px solid var(--error); }
