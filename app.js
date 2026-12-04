@@ -161,13 +161,44 @@ async function cargarListas() {
   emojis = Object.fromEntries(cats.data.filter((c) => c.emoji).map((c) => [c.nombre, c.emoji]));
   categoriasActivas = cats.data.filter((c) => c.activa);
   dibujarOpcionesCategoria();
-  const metodoAntes = $("metodo-pago").value;
-  $("metodo-pago").innerHTML =
-    '<option value="">Elegí…</option>' +
-    metodos.data.map((m) => `<option>${escapar(m.nombre)}</option>`).join("");
-  // Versión 5: no se elige solo. Queda el último que usaste mientras cargás.
-  $("metodo-pago").value = metodoAntes;
+  // Fijos: botones con cada método (ninguno elegido de entrada)
+  $("metodo-opciones").innerHTML = metodos.data.map((m, i) => `
+    <input type="radio" name="metodo" id="metodo-${i}" value="${escapar(m.nombre)}">
+    <label for="metodo-${i}">${escapar(m.nombre)}</label>`).join("");
+  ponerMetodo($("metodo-pago").value);
 }
+
+// ------------------------------------------------------------- método de pago
+// Versión 5 (corrección): un variable se paga solo con Débito; un fijo
+// elige entre BBVA, Mercado Crédito o Débito. Un ingreso no lleva método.
+const METODO_VARIABLE = "Débito";
+
+function ponerMetodo(nombre) {
+  $("metodo-pago").value = nombre || "";
+  document.querySelectorAll('input[name="metodo"]').forEach((r) => { r.checked = r.value === nombre; });
+}
+
+function actualizarMetodo() {
+  const gasto = valorDe("tipo") === "Gasto";
+  const fijo = valorDe("fijo-variable") === "Fijo";
+  $("metodo-variable").hidden = !gasto || fijo;
+  $("metodo-opciones").closest("fieldset").querySelector(".etiqueta").hidden = !gasto;
+  $("metodo-opciones").hidden = !gasto;
+  $("metodo-opciones").classList.remove("invalido");
+  if (!gasto) ponerMetodo("");
+  else if (!fijo) {
+    // Un variable que ya tenía otro método (cargado antes) lo conserva al editarlo
+    if (!(editandoId && $("metodo-pago").value)) ponerMetodo(METODO_VARIABLE);
+    $("metodo-variable").querySelector("b").textContent = $("metodo-pago").value;
+  } else if (!document.querySelector('input[name="metodo"]:checked')) {
+    $("metodo-pago").value = "";
+  }
+}
+
+$("metodo-opciones").addEventListener("change", (e) => {
+  if (e.target.name === "metodo") ponerMetodo(e.target.value);
+  $("metodo-opciones").classList.remove("invalido");
+});
 
 // ------------------------------------------------------------- buscador de categorías
 
@@ -252,21 +283,25 @@ document.querySelector(".operaciones").addEventListener("click", (e) => {
 $("monto").addEventListener("input", () => { actualizarVistaMonto(); actualizarVistaCuotas(); });
 document.querySelectorAll('input[name="divisa"]').forEach((r) => r.addEventListener("change", actualizarVistaMonto));
 
-// Versión 5: tres opciones en vez de dos.
-//   Variable  → un solo pago
-//   Fijo      → se repite todos los ciclos (fijo recurrente)
-//   En cuotas → fijo en cuotas: cantidad de cuotas y último pago
+// Variable (un pago) o Fijo. Un fijo se repite o es en cuotas:
+// en cuotas pide la cantidad y calcula el último pago.
 function enCuotas() {
-  return valorDe("fijo-variable") === "Cuotas";
+  return valorDe("fijo-variable") === "Fijo" && valorDe("modalidad") === "Cuota";
 }
 
 function actualizarBloqueFijo() {
+  const fijo = valorDe("fijo-variable") === "Fijo";
+  const cambioAFijo = fijo && $("bloque-fijo").hidden;
+  $("bloque-fijo").hidden = !fijo;
+  // Al pasar de Variable a Fijo, el método se elige de nuevo
+  if (cambioAFijo && !editandoId) ponerMetodo("");
+  actualizarMetodo();
   const cuotas = enCuotas();
   $("bloque-cuotas").hidden = !cuotas;
   $("etiqueta-fecha").firstChild.textContent = cuotas ? "Primera cuota" : "Fecha";
   actualizarVistaCuotas();
 }
-document.querySelectorAll('input[name="fijo-variable"]')
+document.querySelectorAll('input[name="fijo-variable"], input[name="modalidad"], input[name="tipo"]')
   .forEach((r) => r.addEventListener("change", actualizarBloqueFijo));
 
 function cantidadCuotas() {
@@ -315,15 +350,13 @@ document.querySelectorAll('input[name="monto-es"]').forEach((r) => r.addEventLis
 // pero se dejan editables. Solo se elige la categoría Ingreso si existe.
 $("tipo-ingreso").addEventListener("change", () => {
   if (categoriasActivas.some((c) => c.nombre === "Ingreso")) elegirCategoria("Ingreso");
-  $("metodo-pago").value = "";
 });
-$("metodo-pago").addEventListener("change", () => $("metodo-pago").classList.remove("invalido"));
 
 $("form-carga").addEventListener("submit", async (e) => {
   e.preventDefault();
   const montoEscrito = leerMonto($("monto").value);
   const fv = valorDe("fijo-variable");
-  const cuotas = fv === "Cuotas";
+  const cuotas = enCuotas();
   const modalidad = fv === "Variable" ? null : cuotas ? "Cuota" : "Recurrente";
   const fechaInicio = $("fecha-inicio").value;
   // Un fijo recurrente cancelado conserva su último pago al editarlo
@@ -332,7 +365,6 @@ $("form-carga").addEventListener("submit", async (e) => {
   const tipo = valorDe("tipo");
 
   // Controles antes de mandar nada
-  $("metodo-pago").classList.remove("invalido");
   if (montoEscrito === null) return mensaje("Falta el monto o no se entiende.", "error");
   if (!$("detalle").value.trim()) return mensaje("Falta el detalle.", "error");
   if (!$("categoria").value) return mensaje("Falta elegir la categoría.", "error");
@@ -341,9 +373,9 @@ $("form-carga").addEventListener("submit", async (e) => {
   if (cuotas && !fechaFin) return mensaje("Falta la fecha del último pago.", "error");
   if (fechaFin && fechaFin < fechaInicio) return mensaje("El último pago no puede ser antes de la primera cuota.", "error");
   if (tipo === "Gasto" && !$("metodo-pago").value) {
-    $("metodo-pago").classList.add("invalido");
-    $("metodo-pago").focus();
-    return mensaje("Falta el método de pago: elegí con qué pagaste (débito, crédito…).", "error");
+    $("metodo-opciones").classList.add("invalido");
+    $("metodo-opciones").scrollIntoView({ behavior: "smooth", block: "center" });
+    return mensaje("Falta el método de pago: tocá con qué lo pagás.", "error");
   }
   const monto = cuotas ? montoPorCuota(montoEscrito, n) : montoEscrito;
 
@@ -355,7 +387,7 @@ $("form-carga").addEventListener("submit", async (e) => {
     divisa: valorDe("divisa"),
     detalle: $("detalle").value.trim(),
     categoria: $("categoria").value,
-    fijo_variable: fv === "Variable" ? "Variable" : "Fijo",
+    fijo_variable: fv,
     modalidad,
     metodo_pago: $("metodo-pago").value || null,
     fecha_inicio: fechaInicio,
@@ -493,13 +525,14 @@ async function editarMovimiento(id) {
   marcarRadio("tipo", m.tipo);
   marcarRadio("divisa", m.divisa);
   const cuota = m.fijo_variable === "Fijo" && m.modalidad === "Cuota";
-  marcarRadio("fijo-variable", m.fijo_variable === "Variable" ? "Variable" : cuota ? "Cuotas" : "Fijo");
+  marcarRadio("fijo-variable", m.fijo_variable);
+  marcarRadio("modalidad", cuota ? "Cuota" : "Recurrente");
   marcarRadio("monto-es", "cuota");
   finRecurrente = m.fijo_variable === "Fijo" && !cuota ? m.fecha_fin : null;
   $("monto").value = Number(m.monto).toLocaleString("es-AR", { maximumFractionDigits: 2 });
   $("detalle").value = m.detalle;
   elegirCategoria(m.categoria); // sirve aunque la categoría esté desactivada
-  $("metodo-pago").value = m.metodo_pago || "";
+  ponerMetodo(m.metodo_pago || "");
   $("fecha-inicio").value = m.fecha_inicio;
   $("fecha-fin").value = cuota ? m.fecha_fin || "" : "";
   $("cant-cuotas").value = cuota && m.fecha_fin ? mesesEntre(m.fecha_inicio, m.fecha_fin) + 1 : "";
@@ -527,7 +560,7 @@ function precargarVariable(f, monto) {
   $("monto").value = Number(monto).toLocaleString("es-AR", { maximumFractionDigits: 2 });
   $("detalle").value = f.detalle;
   elegirCategoria(f.categoria);
-  if (f.metodo_pago) $("metodo-pago").value = f.metodo_pago;
+  actualizarBloqueFijo();
   actualizarVistaMonto();
   mensaje(`Revisá el monto y la fecha de ${f.detalle} y tocá Guardar.`, "ok");
 }
@@ -537,7 +570,7 @@ function salirDeEdicion() {
   $("boton-guardar").textContent = "Guardar";
   $("boton-cancelar-edicion").hidden = true;
   $("aviso-edicion").hidden = true;
-  $("metodo-pago").classList.remove("invalido");
+  $("metodo-opciones").classList.remove("invalido");
   $("monto").value = "";
   $("detalle").value = "";
   $("fecha-inicio").value = hoy();
@@ -545,6 +578,7 @@ function salirDeEdicion() {
   $("cant-cuotas").value = "";
   finRecurrente = null;
   marcarRadio("fijo-variable", "Variable");
+  marcarRadio("modalidad", "Recurrente");
   marcarRadio("monto-es", "cuota");
   $("esencial").checked = false;
   actualizarBloqueFijo();

@@ -79,23 +79,30 @@
         <div id="categoria-opciones" class="chips" role="listbox" aria-label="Categorías"></div>
       </div>
 
-      <div class="segmentado" role="radiogroup" aria-label="Variable, fijo o en cuotas">
+      <div class="segmentado" role="radiogroup" aria-label="Variable o fijo">
         <input type="radio" name="fijo-variable" id="fv-variable" value="Variable" checked>
         <label for="fv-variable">Variable</label>
         <input type="radio" name="fijo-variable" id="fv-fijo" value="Fijo">
         <label for="fv-fijo">Fijo</label>
-        <input type="radio" name="fijo-variable" id="fv-cuotas" value="Cuotas">
-        <label for="fv-cuotas">En cuotas</label>
       </div>
 
-      <div class="dos-columnas">
-        <label id="etiqueta-fecha">Fecha
-          <input type="date" id="fecha-inicio" required>
-        </label>
-        <label>Método de pago
-          <select id="metodo-pago" required></select>
-        </label>
-      </div>
+      <!-- Método de pago: un variable va con Débito; un fijo elige entre los métodos -->
+      <input type="hidden" id="metodo-pago">
+      <p id="metodo-variable" class="metodo-fijo-texto">💳 Se paga con <b>Débito</b></p>
+      <fieldset id="bloque-fijo" hidden>
+        <span class="etiqueta">Método de pago</span>
+        <div id="metodo-opciones" class="segmentado chico" role="radiogroup" aria-label="Método de pago"></div>
+        <div class="segmentado chico" role="radiogroup" aria-label="Se repite o en cuotas">
+          <input type="radio" name="modalidad" id="mod-recurrente" value="Recurrente" checked>
+          <label for="mod-recurrente">Se repite</label>
+          <input type="radio" name="modalidad" id="mod-cuota" value="Cuota">
+          <label for="mod-cuota">En cuotas</label>
+        </div>
+      </fieldset>
+
+      <label id="etiqueta-fecha">Fecha
+        <input type="date" id="fecha-inicio" required>
+      </label>
 
       <!-- Solo para compras en cuotas (por ejemplo, con tarjeta de crédito) -->
       <fieldset id="bloque-cuotas" class="bloque-cuotas" hidden>
