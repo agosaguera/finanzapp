@@ -26,9 +26,7 @@ async function abrirAnalisis() {
   if (!resumenes.some((x) => x.ciclo === cicloInicio)) {
     cicloInicio = (resumenes.find((x) => x.en_curso) || resumenes[0]).ciclo;
   }
-  $("analisis-ciclo").innerHTML = resumenes
-    .map((x) => `<option value="${escapar(x.ciclo)}">${escapar(x.ciclo)}${x.en_curso ? " (en curso)" : ""}</option>`)
-    .join("");
+  $("analisis-ciclo").innerHTML = opcionesCiclos(resumenes);
   $("analisis-ciclo").value = cicloInicio;
   cargarAnalisis();
 }

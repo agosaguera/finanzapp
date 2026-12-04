@@ -44,7 +44,7 @@ function mensajeFijo(texto, tipo) {
 async function abrirFijos() {
   const ul = $("lista-fijos");
   const { data, error } = await db.from("movimientos")
-    .select("id, detalle, categoria, monto, divisa, modalidad, fecha_inicio, fecha_fin")
+    .select("id, detalle, categoria, monto, divisa, modalidad, metodo_pago, fecha_inicio, fecha_fin")
     .eq("tipo", "Gasto").eq("fijo_variable", "Fijo")
     .or(`fecha_fin.is.null,fecha_fin.gte.${hoy()}`)
     .order("detalle");
@@ -103,6 +103,9 @@ function abrirPanelFijo(f) {
   $("fijo-fin-etiqueta").firstChild.textContent = cuota ? "Último pago de la cuota" : "Último pago (si lo cancelás)";
   $("fijo-fin").value = f.fecha_fin || hoy();
   $("boton-guardar-fin").textContent = cuota ? "Guardar último pago" : f.fecha_fin ? "Cambiar último pago" : "Cancelar este fijo";
+  $("bloque-a-variable").hidden = cuota;
+  $("a-variable-proximo").checked = true;
+  $("boton-cargar-variable").hidden = true;
   mensajeFijo("");
   $("panel-fijo").hidden = false;
   document.querySelectorAll("#lista-fijos li").forEach((li) => li.classList.toggle("elegida", Number(li.dataset.id) === f.id));
@@ -162,6 +165,57 @@ $("boton-guardar-fin").addEventListener("click", async () => {
   mensajeFijo(fin < hoy()
     ? `Listo: ${f.detalle} ya no aparece en tus fijos vigentes.`
     : `Listo: el último pago de ${f.detalle} es el ${fechaCorta(fin)}.`, "ok");
+});
+
+// Versión 5: pasar un fijo a variable.
+// El fijo deja de sumar solo (se le pone un último pago) y desde ahí lo
+// cargás como variable cada vez que lo pagás. Los ciclos viejos no cambian.
+//   - Desde el próximo ciclo: último pago = el día que empezó el ciclo en curso
+//     (este ciclo lo sigue contando como fijo).
+//   - Desde este ciclo: último pago = el día antes de este ciclo. Si el fijo
+//     empezó en este mismo ciclo, directamente se convierte en variable.
+let exFijo = null; // el fijo que pasaste a variable, para cargarlo de una
+
+$("boton-a-variable").addEventListener("click", async () => {
+  const f = fijoElegido;
+  const actual = cicloActual();
+  if (!actual) return mensajeFijo("Primero cargá un ciclo.", "error");
+  const desdeEste = valorDe("a-variable-desde") === "este";
+  const monto = montoVigente(f, actual.fecha_inicio);
+  const cuando = desdeEste ? "este ciclo" : "el próximo ciclo";
+  if (!confirm(`¿Pasar "${f.detalle}" a variable desde ${cuando}? Deja de sumar solo y lo cargás cada vez que lo pagues.`)) return;
+
+  let error;
+  const finEste = sumarDias(actual.fecha_inicio, -1);
+  if (desdeEste && finEste < f.fecha_inicio) {
+    // Empezó en este ciclo: no hay meses viejos que cuidar, se convierte
+    ({ error } = await db.from("movimientos")
+      .update({ fijo_variable: "Variable", modalidad: null, fecha_fin: f.fecha_inicio, monto })
+      .eq("id", f.id));
+    if (error) return mensajeFijo("No se guardó: " + error.message, "error");
+    cerrarPanelFijo();
+    await abrirFijos();
+    return mensajeFijo(`Listo: ${f.detalle} ahora es un gasto variable de este ciclo. Los próximos cargalos como variable.`, "ok");
+  }
+  const fin = desdeEste ? finEste : (f.fecha_inicio > actual.fecha_inicio ? f.fecha_inicio : actual.fecha_inicio);
+  ({ error } = await db.from("movimientos").update({ fecha_fin: fin }).eq("id", f.id));
+  if (error) return mensajeFijo("No se guardó: " + error.message, "error");
+  exFijo = desdeEste ? { ...f, monto } : null;
+  cerrarPanelFijo();
+  await abrirFijos();
+  mensajeFijo(desdeEste
+    ? `Listo: ${f.detalle} ya no es fijo desde este ciclo. Si ya lo pagaste, cargalo como variable.`
+    : `Listo: ${f.detalle} cuenta como fijo hasta este ciclo. Desde el próximo, cargalo como variable cuando lo pagues.`, "ok");
+  $("boton-cargar-variable").hidden = !exFijo;
+});
+
+$("boton-cargar-variable").addEventListener("click", () => {
+  if (!exFijo) return;
+  const f = exFijo;
+  exFijo = null;
+  $("boton-cargar-variable").hidden = true;
+  mostrar("carga");
+  precargarVariable(f, f.monto);
 });
 
 // Corregir un error de carga: abre el fijo en el formulario de Cargar.

@@ -17,12 +17,6 @@ function mensajeSemanal(texto) {
   $("semanal-mensaje").hidden = !texto;
 }
 
-// Suma días a "AAAA-MM-DD" sin líos de zona horaria
-function sumarDias(iso, dias) {
-  const d = new Date(iso + "T12:00:00Z");
-  d.setUTCDate(d.getUTCDate() + dias);
-  return d.toISOString().slice(0, 10);
-}
 
 // Las fechas reales de una semana: "16/09 al 23/09"
 function fechasSemana(ciclo, semana) {
@@ -55,9 +49,7 @@ async function abrirSemanal() {
   if (!data.some((x) => x.ciclo === cicloSemanal)) {
     cicloSemanal = (data.find((x) => x.en_curso) || data[0]).ciclo;
   }
-  $("semanal-ciclo").innerHTML = data
-    .map((x) => `<option value="${escapar(x.ciclo)}">${escapar(x.ciclo)}${x.en_curso ? " (en curso)" : ""}</option>`)
-    .join("");
+  $("semanal-ciclo").innerHTML = opcionesCiclos(data);
   $("semanal-ciclo").value = cicloSemanal;
   mostrarSemanas();
 }
