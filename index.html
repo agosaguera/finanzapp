@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
   <!-- El ?v= obliga al celu a bajar la versión nueva: subilo en cada cambio -->
-  <link rel="stylesheet" href="estilos.css?v=6.4">
+  <link rel="stylesheet" href="estilos.css?v=6.5">
 </head>
 <body>
 
@@ -303,6 +303,53 @@
   </main>
 
   <!-- Pantalla semanal: el pozo de cada semana -->
+  <!-- Versión 6, paso 4: el analista (sin IA): alertas, hábitos y simulador de metas -->
+  <main id="pantalla-analista" class="pantalla" hidden>
+    <header class="cabecera">
+      <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
+      <h1>Analista</h1>
+      <p class="bajada">Mira tus movimientos y te dice cómo venís, qué se repite y cómo llegar a una meta.</p>
+    </header>
+
+    <p id="analista-mensaje" class="mensaje error" hidden></p>
+
+    <section class="tarjeta sobre-cabecera">
+      <h2>Cómo venís este ciclo</h2>
+      <ul id="analista-alertas" class="lista alertas"></ul>
+    </section>
+
+    <section class="tarjeta">
+      <h2>Tus hábitos</h2>
+      <p class="ayuda ayuda-lista" id="analista-habitos-ayuda">De tus últimos 3 ciclos cerrados.</p>
+      <ul id="analista-habitos" class="lista alertas"></ul>
+    </section>
+
+    <form id="form-meta" class="tarjeta" novalidate>
+      <h2>Simulador de metas</h2>
+      <p class="ayuda ayuda-lista">Hace la cuenta y no guarda nada. Si cargás tus ahorros como gasto variable en "Ahorro" con el nombre de la meta en el detalle (por ejemplo, "Ahorro moto"), los suma solo.</p>
+      <label>Qué querés comprar
+        <input type="text" id="meta-nombre" autocomplete="off" placeholder="Ej: moto">
+      </label>
+      <div class="dos-columnas">
+        <label>Cuánto sale
+          <input type="text" id="meta-precio" inputmode="decimal" autocomplete="off" placeholder="Ej: 3.000.000">
+        </label>
+        <label>Para cuándo
+          <input type="month" id="meta-fecha">
+        </label>
+      </div>
+      <div class="dos-columnas">
+        <label>Puedo ahorrar por mes <small>(opcional)</small>
+          <input type="text" id="meta-por-mes" inputmode="decimal" autocomplete="off" placeholder="Ej: 200.000">
+        </label>
+        <label>En cuántas cuotas <small>(opcional)</small>
+          <input type="text" id="meta-cuotas" inputmode="numeric" autocomplete="off" placeholder="Ej: 12">
+        </label>
+      </div>
+      <div id="meta-resultado" class="meta-resultado" aria-live="polite" hidden></div>
+    </form>
+  </main>
+
   <main id="pantalla-semanal" class="pantalla" hidden>
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
@@ -583,6 +630,7 @@
       <p class="grupo">Mirar</p>
       <button type="button" data-pantalla="analisis"><i aria-hidden="true">🍩</i>Dashboard</button>
       <button type="button" data-pantalla="cuotas"><i aria-hidden="true">💳</i>Cuotas</button>
+      <button type="button" data-pantalla="analista"><i aria-hidden="true">🔎</i>Analista</button>
       <p class="grupo">Ordenar</p>
       <button type="button" data-pantalla="ciclo"><i aria-hidden="true">🔄</i>Presupuesto</button>
       <button id="boton-salir" type="button" class="salir"><i aria-hidden="true">👋</i>Salir</button>
@@ -590,16 +638,17 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=6.4"></script>
-  <script src="montos.js?v=6.4"></script>
-  <script src="app.js?v=6.4"></script>
-  <script src="ciclo.js?v=6.4"></script>
-  <script src="fijos.js?v=6.4"></script>
-  <script src="categorias.js?v=6.4"></script>
-  <script src="inicio.js?v=6.4"></script>
-  <script src="semanal.js?v=6.4"></script>
-  <script src="cuotas.js?v=6.4"></script>
-  <script src="dona.js?v=6.4"></script>
-  <script src="analisis.js?v=6.4"></script>
+  <script src="config.js?v=6.5"></script>
+  <script src="montos.js?v=6.5"></script>
+  <script src="app.js?v=6.5"></script>
+  <script src="ciclo.js?v=6.5"></script>
+  <script src="fijos.js?v=6.5"></script>
+  <script src="categorias.js?v=6.5"></script>
+  <script src="inicio.js?v=6.5"></script>
+  <script src="semanal.js?v=6.5"></script>
+  <script src="cuotas.js?v=6.5"></script>
+  <script src="dona.js?v=6.5"></script>
+  <script src="analisis.js?v=6.5"></script>
+  <script src="analista.js?v=6.5"></script>
 </body>
 </html>
