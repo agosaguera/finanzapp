@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
   <!-- El ?v= obliga al celu a bajar la versión nueva: subilo en cada cambio -->
-  <link rel="stylesheet" href="estilos.css?v=5.2">
+  <link rel="stylesheet" href="estilos.css?v=6.1">
 </head>
 <body>
 
@@ -38,6 +38,12 @@
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
       <h1>Cargar</h1>
+      <!-- Versión 6: el mismo Disponible que en Inicio, de referencia mientras cargás -->
+      <div class="dato-cabecera compacto">
+        <span>Disponible <button type="button" class="info" aria-label="Qué es Disponible" aria-expanded="false">i</button></span>
+        <span class="globo" hidden>Tus ingresos del ciclo en curso menos todo lo gastado, fijos incluidos. Es el mismo número que en Inicio.</span>
+        <strong id="carga-disponible">…</strong>
+      </div>
     </header>
 
     <p id="aviso-edicion" class="aviso-edicion" hidden></p>
@@ -76,8 +82,13 @@
       <div class="campo-categoria">
         <label for="categoria-buscar">Categoría</label>
         <input type="hidden" id="categoria">
-        <input type="search" id="categoria-buscar" autocomplete="off" placeholder="Escribí para buscar: sup, uber…">
-        <div id="categoria-opciones" class="chips" role="listbox" aria-label="Categorías"></div>
+        <!-- Versión 6: desplegable y buscador a la vez. Tocás la flechita y ves todas; escribís y se filtran. -->
+        <div class="combo">
+          <input type="search" id="categoria-buscar" autocomplete="off" placeholder="Elegí o escribí: sup, uber…"
+            role="combobox" aria-controls="categoria-opciones" aria-expanded="false">
+          <button type="button" id="categoria-desplegar" class="combo-flecha" aria-label="Ver todas las categorías" aria-controls="categoria-opciones" aria-expanded="false"></button>
+        </div>
+        <div id="categoria-opciones" class="desplegable" role="listbox" aria-label="Categorías" hidden></div>
       </div>
 
       <div class="segmentado" role="radiogroup" aria-label="Variable o fijo">
@@ -138,11 +149,11 @@
       <summary><h2>Movimientos cargados</h2></summary>
       <div class="contenido">      <div class="segmentado chico" role="radiogroup" aria-label="Ordenar por">
         <input type="radio" name="orden-ultimos" id="orden-carga" value="carga" checked>
-        <label for="orden-carga">Últimos cargados</label>
+        <label for="orden-carga">Por fecha de carga</label>
         <input type="radio" name="orden-ultimos" id="orden-fecha" value="fecha">
-        <label for="orden-fecha">Por fecha del gasto</label>
+        <label for="orden-fecha">Por fecha de gasto</label>
       </div>
-      <p class="ayuda ayuda-lista">Tocá uno para editarlo.</p>
+      <p class="ayuda ayuda-lista" id="ayuda-orden"></p>
       <ul id="lista-ultimos" class="lista"></ul>
       <button type="button" class="boton-chico" id="boton-ver-mas">Ver más</button>
       </div>
@@ -158,9 +169,10 @@
         <select id="inicio-ciclo"></select>
       </label>
       <div class="dato-cabecera">
-        <span>Me queda</span>
+        <span>Disponible <button type="button" class="info" aria-label="Qué es Disponible" aria-expanded="false">i</button></span>
+        <span class="globo" hidden>Tus ingresos menos todo lo gastado hasta ahora. Los fijos del ciclo cuentan completos desde el primer día, porque esa plata ya está comprometida.</span>
         <strong id="n-me-queda">…</strong>
-        <small>Ingresos menos lo gastado hasta ahora · <span id="inicio-fechas"></span></small>
+        <small id="inicio-fechas"></small>
       </div>
     </header>
 
@@ -173,59 +185,60 @@
           <strong id="n-ingresos">…</strong>
         </div>
         <div class="numero">
-          <span>Gastado hasta ahora</span>
+          <span>Gastado <button type="button" class="info" aria-label="Qué es Gastado" aria-expanded="false">i</button></span>
+          <span class="globo" hidden>Lo que ya gastaste en el ciclo más tus fijos del ciclo (cuotas y lo que se repite), aunque todavía no se hayan debitado.</span>
           <strong id="n-gastado">…</strong>
         </div>
       </div>
       <div class="numeros secundarios separado">
         <div class="numero">
-          <span>Presupuesto planificado</span>
+          <span>Presupuesto planificado <button type="button" class="info" aria-label="Qué es Presupuesto planificado" aria-expanded="false">i</button></span>
+          <span class="globo" hidden>Tus fijos del ciclo más lo que asignaste a las categorías con presupuesto.</span>
           <strong id="n-si-o-si">…</strong>
-          <small>Tus fijos del ciclo más lo que asignaste a las 8 categorías.</small>
         </div>
         <div class="numero">
-          <span>Restante del presupuesto</span>
+          <span>Libre para gastar este mes <button type="button" class="info" aria-label="Qué es Libre para gastar este mes" aria-expanded="false">i</button></span>
+          <span class="globo" hidden>Ingresos menos lo planificado: el pozo para todo lo demás. Es el mismo número que en Semanal.</span>
           <strong id="n-libre">…</strong>
-          <small>Ingresos menos lo planificado: el pozo para todo lo demás.</small>
         </div>
       </div>
     </section>
 
     <p id="alerta-desconocidos" class="alerta" role="status" hidden></p>
 
+    <!-- Versión 6: la dona muestra fijos contra variables -->
     <button type="button" class="tarjeta tarjeta-dona" id="tarjeta-dona" data-pantalla="analisis">
       <span id="inicio-dona" class="dona" role="img" aria-label="Sin datos"></span>
       <span class="dona-texto">
-        <span class="mini">En qué se va</span>
+        <span class="mini">Fijos y variables</span>
         <span id="inicio-dona-leyenda" class="leyenda-dona"></span>
-        <span class="ver-mas">Ver el análisis →</span>
+        <span class="ver-mas">Ver el dashboard →</span>
       </span>
     </button>
 
-    <details class="tarjeta acordeon" data-recordar="categorias-con-presupuesto">
-      <summary><h2>Categorías con presupuesto</h2></summary>
-      <div class="contenido">      <ul id="lista-categorias" class="lista categorias"></ul>
+    <!-- Versión 6: las reservas se mudaron de Semanal a Inicio -->
+    <details class="tarjeta acordeon">
+      <summary><h2>Reservas por categoría</h2></summary>
+      <div class="contenido">
+        <p class="ayuda ayuda-lista">Lo que te queda de cada una. Tocá una para ver sus gastos.</p>
+        <ul id="inicio-reservas" class="lista semanas"></ul>
       </div>
     </details>
 
-    <details class="tarjeta acordeon" data-recordar="categorias-sin-presupuesto">
-      <summary><h2>Categorías sin presupuesto</h2></summary>
-      <div class="contenido">      <ul id="lista-sin-presupuesto" class="lista categorias"></ul>
+    <section class="tarjeta" id="bloque-reserva" hidden>
+      <div class="barra">
+        <h2 id="titulo-reserva">Gastos</h2>
+        <button type="button" class="boton-chico" id="boton-cerrar-reserva">Cerrar</button>
       </div>
-    </details>
-
-    <details class="tarjeta acordeon" data-recordar="ultimo-registro">
-      <summary><h2>Último registro</h2></summary>
-      <div class="contenido">      <p id="ultimo-registro" class="ultimo">…</p>
-      </div>
-    </details>
+      <ul id="lista-reserva" class="lista"></ul>
+    </section>
   </main>
 
-  <!-- Análisis de gastos: se abre desde Inicio, con el mismo ciclo -->
+  <!-- Dashboard (antes "En qué se va la plata"): se abre desde Inicio o el menú, con el mismo ciclo -->
   <main id="pantalla-analisis" class="pantalla" hidden>
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
-      <h1>En qué se va la plata</h1>
+      <h1>Dashboard</h1>
       <label class="selector-ciclo"><span class="oculto">Ciclo</span>
         <select id="analisis-ciclo"></select>
       </label>
@@ -284,31 +297,24 @@
     <p id="semanal-mensaje" class="mensaje error" hidden></p>
 
     <section class="tarjeta sobre-cabecera">
-      <div class="numeros">
-        <div class="numero">
-          <span>Restante del presupuesto</span>
-          <strong id="n-libre-ciclo">…</strong>
-        </div>
-        <div class="numero">
-          <span>Por semana</span>
-          <strong id="n-por-semana">…</strong>
-        </div>
+      <div class="numero destacado">
+        <span>Libre para gastar este mes <button type="button" class="info" aria-label="Qué es Libre para gastar este mes" aria-expanded="false">i</button></span>
+        <span class="globo" hidden>Ingresos menos tus fijos y menos lo que reservaste para las categorías con presupuesto. Es el pozo para todo lo demás.</span>
+        <strong id="n-libre-ciclo">…</strong>
+      </div>
+      <div class="numero separado">
+        <span>Disponible semanal <button type="button" class="info" aria-label="Qué es Disponible semanal" aria-expanded="false">i</button></span>
+        <span class="globo" hidden>Lo libre para gastar dividido en 5 semanas.</span>
+        <strong id="n-por-semana">…</strong>
       </div>
     </section>
 
-    <details class="tarjeta acordeon" data-recordar="reservas-por-categoria">
-      <summary><h2>Reservas por categoría</h2></summary>
-      <div class="contenido">      <p class="ayuda ayuda-lista">Lo que te queda de cada una. Tocá una para ver sus gastos.</p>
-      <ul id="semanal-categorias" class="lista semanas"></ul>
-      </div>
-    </details>
-
-    <details class="tarjeta acordeon" data-recordar="pozo-semanal">
-      <summary><h2>Pozo semanal</h2></summary>
-      <div class="contenido">      <p class="ayuda ayuda-lista">Todo lo que no tiene categoría con presupuesto, semana por semana.</p>
+    <!-- Versión 6: el pozo se ve siempre abierto, semana por semana -->
+    <section class="tarjeta">
+      <h2>Pozo semanal</h2>
+      <p class="ayuda ayuda-lista">Todo lo que no tiene categoría con presupuesto. Tocá una semana para ver sus gastos.</p>
       <ul id="lista-semanas" class="lista semanas"></ul>
-      </div>
-    </details>
+    </section>
 
     <section class="tarjeta" id="bloque-semana" hidden>
       <h2 id="titulo-semana">Gastos</h2>
@@ -362,7 +368,7 @@
   <main id="pantalla-ciclo" class="pantalla" hidden>
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
-      <h1>Ciclo y presupuesto</h1>
+      <h1>Presupuesto</h1>
       <p class="bajada" id="ciclo-bajada"></p>
     </header>
 
@@ -528,7 +534,7 @@
       <button type="button" data-pantalla="semanal"><span class="ico" aria-hidden="true">🗓️</span>Semanal</button>
       <span class="hueco" aria-hidden="true"></span>
       <button type="button" data-pantalla="cuotas"><span class="ico" aria-hidden="true">💳</span>Cuotas</button>
-      <button type="button" class="hambur-abajo" aria-controls="cajon" aria-expanded="false"><span class="ico" aria-hidden="true">☰</span>Menú</button>
+      <button type="button" data-pantalla="ciclo"><span class="ico" aria-hidden="true">🔄</span>Presupuesto</button>
     </nav>
     <button type="button" class="fab" data-pantalla="carga" aria-label="Cargar un movimiento">+</button>
 
@@ -544,24 +550,24 @@
       <button type="button" data-pantalla="inicio"><i aria-hidden="true">🏠</i>Inicio</button>
       <button type="button" data-pantalla="semanal"><i aria-hidden="true">🗓️</i>Semanal</button>
       <p class="grupo">Mirar</p>
-      <button type="button" data-pantalla="analisis"><i aria-hidden="true">🍩</i>En qué se va la plata</button>
+      <button type="button" data-pantalla="analisis"><i aria-hidden="true">🍩</i>Dashboard</button>
       <button type="button" data-pantalla="cuotas"><i aria-hidden="true">💳</i>Cuotas</button>
       <p class="grupo">Ordenar</p>
-      <button type="button" data-pantalla="ciclo"><i aria-hidden="true">🔄</i>Ciclo y presupuesto</button>
+      <button type="button" data-pantalla="ciclo"><i aria-hidden="true">🔄</i>Presupuesto</button>
       <button id="boton-salir" type="button" class="salir"><i aria-hidden="true">👋</i>Salir</button>
     </nav>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=5.2"></script>
-  <script src="montos.js?v=5.2"></script>
-  <script src="app.js?v=5.2"></script>
-  <script src="ciclo.js?v=5.2"></script>
-  <script src="fijos.js?v=5.2"></script>
-  <script src="categorias.js?v=5.2"></script>
-  <script src="inicio.js?v=5.2"></script>
-  <script src="semanal.js?v=5.2"></script>
-  <script src="cuotas.js?v=5.2"></script>
-  <script src="analisis.js?v=5.2"></script>
+  <script src="config.js?v=6.1"></script>
+  <script src="montos.js?v=6.1"></script>
+  <script src="app.js?v=6.1"></script>
+  <script src="ciclo.js?v=6.1"></script>
+  <script src="fijos.js?v=6.1"></script>
+  <script src="categorias.js?v=6.1"></script>
+  <script src="inicio.js?v=6.1"></script>
+  <script src="semanal.js?v=6.1"></script>
+  <script src="cuotas.js?v=6.1"></script>
+  <script src="analisis.js?v=6.1"></script>
 </body>
 </html>
