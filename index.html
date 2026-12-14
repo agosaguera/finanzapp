@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
   <!-- El ?v= obliga al celu a bajar la versión nueva: subilo en cada cambio -->
-  <link rel="stylesheet" href="estilos.css?v=6.5">
+  <link rel="stylesheet" href="estilos.css?v=7.1">
 </head>
 <body>
 
@@ -387,28 +387,45 @@
     </section>
   </main>
 
-  <!-- Pantalla de cuotas: qué debo y cuánto margen tengo -->
+  <!-- Pantalla Tarjeta (antes Cuotas): suscripciones y cuotas con tarjeta, y cuánto margen tengo -->
   <main id="pantalla-cuotas" class="pantalla" hidden>
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
-      <h1>Cuotas</h1>
-      <p class="bajada">Se calcula desde hoy, no depende del ciclo.</p>
+      <h1>Tarjeta</h1>
+      <p class="bajada">Lo que pagás con tarjeta (BBVA y Mercado Crédito) en el ciclo en curso.</p>
     </header>
 
     <p id="cuotas-mensaje" class="mensaje error" hidden></p>
 
+    <!-- Versión 7: Cuotas pasa a ser Tarjeta. Arriba, lo que pagás este mes con tarjeta. -->
     <section class="tarjeta sobre-cabecera">
       <div class="numero destacado">
-        <span>Total comprometido <button type="button" class="info" aria-label="Qué es Total comprometido" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Todo lo que te falta pagar de tus cuotas, desde este mes hasta la última.</span>
-        <button type="button" class="numero-boton" id="boton-comprometido" aria-controls="bloque-tus-cuotas" aria-expanded="false">
-          <strong id="n-comprometido">…</strong><span class="ver" aria-hidden="true">Ver ›</span>
-        </button>
+        <span>Total con tarjeta este mes <button type="button" class="info" aria-label="Qué es Total con tarjeta" aria-expanded="false">i</button></span>
+        <span class="globo" hidden>Suscripciones (fijos recurrentes) más las cuotas de este ciclo, pagadas con cualquier tarjeta.</span>
+        <strong id="n-tarjeta-total">…</strong>
       </div>
       <div class="numeros separado">
         <div class="numero">
-          <span>Cuotas de este mes</span>
-          <strong id="n-cuota-mes">…</strong>
+          <span>Suscripciones</span>
+          <strong id="n-tarjeta-subs">…</strong>
+        </div>
+        <div class="numero">
+          <span>Cuotas</span>
+          <strong id="n-tarjeta-cuotas">…</strong>
+        </div>
+      </div>
+    </section>
+
+    <div id="por-metodo"></div>
+
+    <section class="tarjeta">
+      <div class="numeros">
+        <div class="numero">
+          <span>Te falta pagar en cuotas <button type="button" class="info" aria-label="Qué es lo que falta pagar en cuotas" aria-expanded="false">i</button></span>
+          <span class="globo" hidden>Todo lo que te falta pagar de tus cuotas, desde este mes hasta la última. Tocá el número para ver cada una.</span>
+          <button type="button" class="numero-boton" id="boton-comprometido" aria-controls="bloque-tus-cuotas" aria-expanded="false">
+            <strong id="n-comprometido">…</strong><span class="ver" aria-hidden="true">Ver ›</span>
+          </button>
         </div>
         <div class="numero">
           <span>Margen para cuotas nuevas <button type="button" class="info" aria-label="Qué es el margen" aria-expanded="false">i</button></span>
@@ -417,6 +434,7 @@
           <span id="margen-semaforo" class="semaforo"></span>
         </div>
       </div>
+      <strong id="n-cuota-mes" hidden></strong>
     </section>
 
     <section class="tarjeta" id="bloque-tus-cuotas" hidden>
@@ -498,50 +516,6 @@
       <p id="ciclo-mensaje" class="mensaje" aria-live="polite" hidden></p>
     </form>
 
-    <details class="tarjeta acordeon" data-recordar="tus-ciclos">
-      <summary><h2>Historial de ciclos</h2></summary>
-      <div class="contenido">
-        <p class="ayuda ayuda-lista">Tocá uno para corregir su dólar o su presupuesto.</p>
-        <ul id="lista-ciclos" class="lista ciclos"></ul>
-      </div>
-    </details>
-
-    <details class="tarjeta acordeon" data-recordar="categorias">
-      <summary><h2>Categorías</h2></summary>
-      <div class="contenido">
-        <button type="button" class="boton-chico" id="boton-nueva-categoria">+ Nueva</button>
-      <p class="ayuda ayuda-lista">Tocá una para cambiarle el nombre, el emoji o si tiene presupuesto.</p>
-      <ul id="lista-categorias-admin" class="lista fijos"></ul>
-      <p id="categorias-aviso" class="mensaje ok" aria-live="polite" hidden></p>
-      </div>
-    </details>
-
-    <form id="panel-categoria" class="tarjeta" novalidate hidden>
-      <div class="barra">
-        <h2 id="categoria-titulo">Categoría</h2>
-        <button type="button" class="boton-chico" id="boton-cerrar-categoria">Cerrar</button>
-      </div>
-      <div class="fila-emoji">
-        <label class="campo-emoji">Emoji
-          <input type="text" id="cat-emoji" autocomplete="off" maxlength="8">
-        </label>
-        <label class="crece">Nombre
-          <input type="text" id="cat-nombre" autocomplete="off">
-        </label>
-      </div>
-      <label class="interruptor">
-        <input type="checkbox" id="cat-presupuesto">
-        <span>Tiene presupuesto propio (aparece en las reservas)</span>
-      </label>
-      <label class="interruptor">
-        <input type="checkbox" id="cat-activa" checked>
-        <span>Activa (aparece al cargar)</span>
-      </label>
-      <p id="cat-ayuda" class="ayuda ayuda-lista"></p>
-      <button type="submit" class="boton-principal" id="boton-guardar-categoria">Guardar</button>
-      <p id="categoria-mensaje" class="mensaje" aria-live="polite" hidden></p>
-    </form>
-
     <details class="tarjeta acordeon" data-recordar="tus-fijos">
       <summary><h2>Tus fijos</h2></summary>
       <div class="contenido">
@@ -551,6 +525,16 @@
         <ul id="leyenda-tipos-fijos" class="leyenda-lista tocable"></ul>
       </div>
       <p class="ayuda ayuda-lista" id="ayuda-fijos">Tocá uno para cambiarle el monto o cancelarlo.</p>
+      <div class="segmentado chico filtro-metodo" role="radiogroup" aria-label="Método de pago">
+        <input type="radio" name="metodo-fijos" id="mf-todos" value="" checked>
+        <label for="mf-todos">Todos</label>
+        <input type="radio" name="metodo-fijos" id="mf-debito" value="Débito">
+        <label for="mf-debito">Débito</label>
+        <input type="radio" name="metodo-fijos" id="mf-bbva" value="BBVA">
+        <label for="mf-bbva">BBVA</label>
+        <input type="radio" name="metodo-fijos" id="mf-mp" value="Mercado Crédito">
+        <label for="mf-mp">Mercado Crédito</label>
+      </div>
       <ul id="lista-fijos" class="lista fijos"></ul>
       <p id="fijos-aviso" class="mensaje ok" aria-live="polite" hidden></p>
       <button type="button" class="boton-chico" id="boton-cargar-variable" hidden>Cargarlo ahora como variable</button>
@@ -603,6 +587,64 @@
       </fieldset>
       <p id="fijo-mensaje" class="mensaje" aria-live="polite" hidden></p>
     </form>
+
+    <!-- Versión 7: tus variables del ciclo en curso, con la misma lógica que Tus fijos -->
+    <details class="tarjeta acordeon" data-recordar="tus-variables">
+      <summary><h2>Tus variables</h2></summary>
+      <div class="contenido">
+        <div class="grafico-dona">
+          <div id="dona-tus-variables" class="dona-svg"></div>
+          <ul id="leyenda-tus-variables" class="leyenda-lista tocable"></ul>
+        </div>
+        <p class="ayuda ayuda-lista" id="ayuda-tus-variables">Los gastos variables del ciclo en curso. Tocá una categoría para ver solo esos.</p>
+        <ul id="lista-tus-variables" class="lista"></ul>
+      </div>
+    </details>
+
+    <details class="tarjeta acordeon" data-recordar="tus-ciclos">
+      <summary><h2>Historial de ciclos</h2></summary>
+      <div class="contenido">
+        <p class="ayuda ayuda-lista">Tocá uno para corregir su dólar o su presupuesto.</p>
+        <ul id="lista-ciclos" class="lista ciclos"></ul>
+      </div>
+    </details>
+
+    <details class="tarjeta acordeon" data-recordar="categorias">
+      <summary><h2><span aria-hidden="true">⚙️</span> Categorías</h2></summary>
+      <div class="contenido">
+        <button type="button" class="boton-chico" id="boton-nueva-categoria">+ Nueva</button>
+      <p class="ayuda ayuda-lista">Tocá una para cambiarle el nombre, el emoji o si tiene presupuesto.</p>
+      <ul id="lista-categorias-admin" class="lista fijos"></ul>
+      <p id="categorias-aviso" class="mensaje ok" aria-live="polite" hidden></p>
+      </div>
+    </details>
+
+    <form id="panel-categoria" class="tarjeta" novalidate hidden>
+      <div class="barra">
+        <h2 id="categoria-titulo">Categoría</h2>
+        <button type="button" class="boton-chico" id="boton-cerrar-categoria">Cerrar</button>
+      </div>
+      <div class="fila-emoji">
+        <label class="campo-emoji">Emoji
+          <input type="text" id="cat-emoji" autocomplete="off" maxlength="8">
+        </label>
+        <label class="crece">Nombre
+          <input type="text" id="cat-nombre" autocomplete="off">
+        </label>
+      </div>
+      <label class="interruptor">
+        <input type="checkbox" id="cat-presupuesto">
+        <span>Tiene presupuesto propio (aparece en las reservas)</span>
+      </label>
+      <label class="interruptor">
+        <input type="checkbox" id="cat-activa" checked>
+        <span>Activa (aparece al cargar)</span>
+      </label>
+      <p id="cat-ayuda" class="ayuda ayuda-lista"></p>
+      <button type="submit" class="boton-principal" id="boton-guardar-categoria">Guardar</button>
+      <p id="categoria-mensaje" class="mensaje" aria-live="polite" hidden></p>
+    </form>
+
   </main>
 
   <!-- Menú: atajos abajo, botón redondo para cargar y menú lateral con todas las pantallas -->
@@ -611,7 +653,7 @@
       <button type="button" data-pantalla="inicio"><span class="ico" aria-hidden="true">🏠</span>Inicio</button>
       <button type="button" data-pantalla="semanal"><span class="ico" aria-hidden="true">🗓️</span>Semanal</button>
       <span class="hueco" aria-hidden="true"></span>
-      <button type="button" data-pantalla="cuotas"><span class="ico" aria-hidden="true">💳</span>Cuotas</button>
+      <button type="button" data-pantalla="cuotas"><span class="ico" aria-hidden="true">💳</span>Tarjeta</button>
       <button type="button" data-pantalla="ciclo"><span class="ico" aria-hidden="true">🔄</span>Presupuesto</button>
     </nav>
     <button type="button" class="fab" data-pantalla="carga" aria-label="Cargar un movimiento">+</button>
@@ -629,7 +671,7 @@
       <button type="button" data-pantalla="semanal"><i aria-hidden="true">🗓️</i>Semanal</button>
       <p class="grupo">Mirar</p>
       <button type="button" data-pantalla="analisis"><i aria-hidden="true">🍩</i>Dashboard</button>
-      <button type="button" data-pantalla="cuotas"><i aria-hidden="true">💳</i>Cuotas</button>
+      <button type="button" data-pantalla="cuotas"><i aria-hidden="true">💳</i>Tarjeta</button>
       <button type="button" data-pantalla="analista"><i aria-hidden="true">🔎</i>Analista</button>
       <p class="grupo">Ordenar</p>
       <button type="button" data-pantalla="ciclo"><i aria-hidden="true">🔄</i>Presupuesto</button>
@@ -638,17 +680,17 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=6.5"></script>
-  <script src="montos.js?v=6.5"></script>
-  <script src="app.js?v=6.5"></script>
-  <script src="ciclo.js?v=6.5"></script>
-  <script src="fijos.js?v=6.5"></script>
-  <script src="categorias.js?v=6.5"></script>
-  <script src="inicio.js?v=6.5"></script>
-  <script src="semanal.js?v=6.5"></script>
-  <script src="cuotas.js?v=6.5"></script>
-  <script src="dona.js?v=6.5"></script>
-  <script src="analisis.js?v=6.5"></script>
-  <script src="analista.js?v=6.5"></script>
+  <script src="config.js?v=7.1"></script>
+  <script src="montos.js?v=7.1"></script>
+  <script src="app.js?v=7.1"></script>
+  <script src="ciclo.js?v=7.1"></script>
+  <script src="fijos.js?v=7.1"></script>
+  <script src="categorias.js?v=7.1"></script>
+  <script src="inicio.js?v=7.1"></script>
+  <script src="semanal.js?v=7.1"></script>
+  <script src="cuotas.js?v=7.1"></script>
+  <script src="dona.js?v=7.1"></script>
+  <script src="analisis.js?v=7.1"></script>
+  <script src="analista.js?v=7.1"></script>
 </body>
 </html>

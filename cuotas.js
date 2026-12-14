@@ -1,5 +1,7 @@
 // =====================================================================
-// Pantalla de cuotas (paso 8, rearmada en la versión 6)
+// Pantalla Tarjeta (antes Cuotas; paso 8, rearmada en las versiones 6 y 7)
+// Versión 7, arriba: lo que pagás este ciclo con tarjeta (todo método que no
+// sea Débito): suscripciones (fijos recurrentes) + cuotas, en total y por método.
 // Lee cuotas_vigentes y resumen_cuotas del paso 3, y el método de pago de
 // cada cuota desde movimientos. Todo se calcula desde hoy, por eso no tiene
 // selector de ciclo. Cada cuota sale una sola vez (adiós celu mamá × 3).
@@ -40,6 +42,7 @@ async function abrirCuotas() {
   const metodos = new Map((met.data || []).map((m) => [m.id, m.metodo_pago]));
   cuotasVigentes = cuo.data.map((c) => ({ ...c, metodo_pago: metodos.get(c.id) || null }));
 
+  cargarTarjeta();
   mostrarResumenCuotas(res.data[0], cuotasVigentes);
   mostrarListaCuotas(cuotasVigentes);
   armarProyeccion(cuotasVigentes);
@@ -181,3 +184,84 @@ function mostrarMes() {
     </ul>`;
   caja.hidden = false;
 }
+
+
+// ------------------------------------------------------------- tarjeta (versión 7)
+
+const METODO_NO_TARJETA = "Débito";
+let tarjetaFijos = [];      // fijos con tarjeta del ciclo en curso
+let metodoAbierto = null;   // el método cuyo detalle está abierto
+
+async function cargarTarjeta() {
+  const [c, met] = await Promise.all([
+    db.from("ciclos_con_fin").select("nombre").eq("en_curso", true),
+    db.from("metodos_pago").select("nombre").eq("activo", true).order("nombre"),
+  ]);
+  const ciclo = c.data && c.data[0] ? c.data[0].nombre : null;
+  if (!ciclo) {
+    ["n-tarjeta-total", "n-tarjeta-subs", "n-tarjeta-cuotas"].forEach((id) => ponerNumero(id, null, "Sin datos"));
+    $("por-metodo").innerHTML = "";
+    return;
+  }
+  const { data, error } = await db.from("movimientos_por_ciclo")
+    .select("id, detalle, categoria, modalidad, metodo_pago, fecha_inicio, fecha_fin, ciclo_inicio, monto, divisa, monto_ars")
+    .eq("ciclo", ciclo).eq("tipo", "Gasto").eq("fijo_variable", "Fijo");
+  if (error) { mensajeCuotas("No pude leer tus fijos con tarjeta."); return; }
+  tarjetaFijos = data.filter((m) => m.metodo_pago !== METODO_NO_TARJETA);
+  const metodos = (met.data || []).map((m) => m.nombre).filter((n) => n !== METODO_NO_TARJETA);
+  // Un fijo con un método que ya no está en la lista también se muestra
+  tarjetaFijos.forEach((m) => { if (m.metodo_pago && !metodos.includes(m.metodo_pago)) metodos.push(m.metodo_pago); });
+
+  const suma = (lista) => lista.reduce((t, m) => t + Number(m.monto_ars), 0);
+  const conMetodo = tarjetaFijos.filter((m) => m.metodo_pago);
+  const subs = conMetodo.filter((m) => m.modalidad !== "Cuota");
+  const cuot = conMetodo.filter((m) => m.modalidad === "Cuota");
+  ponerNumero("n-tarjeta-total", suma(conMetodo));
+  ponerNumero("n-tarjeta-subs", suma(subs));
+  ponerNumero("n-tarjeta-cuotas", suma(cuot));
+
+  const sinMetodo = tarjetaFijos.filter((m) => !m.metodo_pago);
+  $("por-metodo").innerHTML = metodos.map((nombre) => {
+    const delMetodo = conMetodo.filter((m) => m.metodo_pago === nombre);
+    const s1 = suma(delMetodo.filter((m) => m.modalidad !== "Cuota"));
+    const s2 = suma(delMetodo.filter((m) => m.modalidad === "Cuota"));
+    return `
+    <section class="tarjeta tarjeta-metodo">
+      <button type="button" class="cabeza-metodo" data-metodo="${escapar(nombre)}" aria-expanded="${metodoAbierto === nombre}">
+        <span class="crece"><span class="mini">💳 ${escapar(nombre)}</span><strong>${formatearPesos(s1 + s2)}</strong></span>
+        <span class="ver">${metodoAbierto === nombre ? "Ocultar" : "Ver detalle"} ›</span>
+      </button>
+      <div class="numeros">
+        <div class="numero"><span>Suscripciones</span><strong>${formatearPesos(s1)}</strong></div>
+        <div class="numero"><span>Cuotas</span><strong>${formatearPesos(s2)}</strong></div>
+      </div>
+      ${metodoAbierto === nombre ? detalleMetodo(delMetodo) : ""}
+    </section>`;
+  }).join("") + (sinMetodo.length ? `
+    <p class="mensaje error">${sinMetodo.length === 1 ? "Hay 1 fijo" : `Hay ${sinMetodo.length} fijos`} sin método de pago:
+      ${sinMetodo.map((m) => escapar(m.detalle)).join(", ")}. Corregilo en Presupuesto → Tus fijos → Corregir un error.</p>` : "");
+}
+
+// Suscripciones y cuotas de un método, con su monto del ciclo
+function detalleMetodo(lista) {
+  if (!lista.length) return '<p class="ayuda">Nada con este método en el ciclo.</p>';
+  const orden = [...lista].sort((a, b) => (a.modalidad === b.modalidad ? Number(b.monto_ars) - Number(a.monto_ars) : a.modalidad === "Cuota" ? 1 : -1));
+  return `<ul class="lista">${orden.map((m) => {
+    const fecha = fechaEnCiclo(m.fecha_inicio, m.ciclo_inicio);
+    const tipo = m.modalidad === "Cuota" ? textoCuota(m.fecha_inicio, m.fecha_fin, fecha) : "Suscripción";
+    return `
+      <li>
+        <div class="crece"><strong>${escapar(m.detalle)}</strong><small>${tipo} · ${fechaCorta(fecha)}</small></div>
+        <span class="importe">${m.divisa === "USD"
+          ? `${formatearMonto(Number(m.monto), "USD")}<br><small>${formatearPesos(Number(m.monto_ars))}</small>`
+          : formatearPesos(Number(m.monto_ars))}</span>
+      </li>`;
+  }).join("")}</ul>`;
+}
+
+$("por-metodo").addEventListener("click", (e) => {
+  const b = e.target.closest(".cabeza-metodo");
+  if (!b) return;
+  metodoAbierto = metodoAbierto === b.dataset.metodo ? null : b.dataset.metodo;
+  cargarTarjeta();
+});

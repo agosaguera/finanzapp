@@ -100,6 +100,7 @@ async function abrirCiclo() {
   if (cicloEnForm === NUEVO || ciclos.some((x) => x.nombre === cicloEnForm)) prepararFormulario();
   else cerrarFormCiclo();
   abrirFijos();
+  abrirTusVariables();
   abrirCategorias();
 }
 
