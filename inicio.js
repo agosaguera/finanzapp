@@ -33,6 +33,8 @@ function ponerNumero(id, valor, textoSinDato) {
 
 async function abrirInicio() {
   mensajeInicio("");
+  $("bloque-gastado").hidden = true;
+  $("boton-gastado").setAttribute("aria-expanded", "false");
   const r = await db.from("resumen_ciclo").select("*").order("fecha_inicio", { ascending: false });
   if (r.error) return mensajeInicio("No pude leer los ciclos. ¿Corriste el paso 4 en Supabase?");
   resumenes = r.data;
@@ -73,6 +75,8 @@ async function mostrarCiclo() {
 
   reservaElegida = null;
   $("bloque-reserva").hidden = true;
+  // Si el detalle de lo gastado estaba abierto, se actualiza con el ciclo nuevo
+  if (!$("bloque-gastado").hidden) cargarGastado();
   const ul = $("inicio-reservas");
   const [cat, gas] = await Promise.all([
     db.from("categorias_ciclo").select("*").eq("ciclo", cicloInicio).order("categoria"),
@@ -175,6 +179,8 @@ $("inicio-reservas").addEventListener("keydown", (e) => {
 $("boton-cerrar-reserva").addEventListener("click", () => {
   reservaElegida = null;
   $("bloque-reserva").hidden = true;
+  // Si el detalle de lo gastado estaba abierto, se actualiza con el ciclo nuevo
+  if (!$("bloque-gastado").hidden) cargarGastado();
   document.querySelectorAll("#inicio-reservas li.elegida").forEach((x) => x.classList.remove("elegida"));
 });
 
@@ -200,6 +206,87 @@ function filaGasto(m) {
       <div class="crece">
         <strong>${escapar(m.detalle)}</strong>
         <small>${escapar(conEmoji(m.categoria))} · ${fechaCorta(m.fecha_inicio)}</small>
+      </div>
+      <span class="importe">${m.divisa === "USD"
+        ? `${formatearMonto(Number(m.monto), "USD")}<br><small>${formatearPesos(Number(m.monto_ars))}</small>`
+        : formatearPesos(Number(m.monto_ars))}</span>
+    </li>`;
+}
+
+// ------------------------------------------------------------- lo gastado (versión 6, paso 2)
+// Tocando el número de Gastado ves de dónde sale: los fijos del ciclo
+// (con el día que se debitan) y los variables. Por defecto, agrupado por tipo.
+
+let gastadoCiclo = [];
+
+$("boton-gastado").addEventListener("click", () => {
+  const abrir = $("bloque-gastado").hidden;
+  $("boton-gastado").setAttribute("aria-expanded", String(abrir));
+  if (!abrir) { $("bloque-gastado").hidden = true; return; }
+  cargarGastado(true);
+});
+$("boton-cerrar-gastado").addEventListener("click", () => {
+  $("bloque-gastado").hidden = true;
+  $("boton-gastado").setAttribute("aria-expanded", "false");
+});
+document.querySelectorAll('input[name="orden-gastado"]').forEach((r) => r.addEventListener("change", dibujarGastado));
+
+async function cargarGastado(bajar) {
+  const ciclo = cicloInicio;
+  $("bloque-gastado").hidden = false;
+  $("lista-gastado").innerHTML = '<li class="vacio">Cargando…</li>';
+  if (bajar) $("bloque-gastado").scrollIntoView({ behavior: "smooth", block: "start" });
+  const { data, error } = await db.from("movimientos_por_ciclo")
+    .select("id, detalle, categoria, fijo_variable, modalidad, fecha_inicio, fecha_fin, ciclo_inicio, monto, divisa, monto_ars")
+    .eq("ciclo", ciclo).eq("tipo", "Gasto");
+  if (ciclo !== cicloInicio) return;
+  if (error) { $("lista-gastado").innerHTML = '<li class="vacio">No pude leer los gastos.</li>'; return; }
+  gastadoCiclo = data.map((m) => {
+    const fecha = m.fijo_variable === "Fijo" ? fechaEnCiclo(m.fecha_inicio, m.ciclo_inicio) : m.fecha_inicio;
+    const tipo = m.fijo_variable !== "Fijo" ? "Variable" : m.modalidad === "Cuota" ? "Cuota" : "Fijo";
+    return { ...m, categoria: nombreCategoria(m.categoria), fecha, tipoGasto: tipo };
+  });
+  dibujarGastado();
+}
+
+const GRUPOS_GASTADO = [
+  { tipo: "Cuota", titulo: "Cuotas" },
+  { tipo: "Fijo", titulo: "Fijos que se repiten" },
+  { tipo: "Variable", titulo: "Variables" },
+];
+
+function dibujarGastado() {
+  const ul = $("lista-gastado");
+  if (!gastadoCiclo.length) { ul.innerHTML = '<li class="vacio">Sin gastos en este ciclo.</li>'; return; }
+  const orden = valorDe("orden-gastado");
+  const porFecha = (a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0);
+  if (orden === "tipo") {
+    ul.innerHTML = GRUPOS_GASTADO.map((g) => {
+      const items = gastadoCiclo.filter((m) => m.tipoGasto === g.tipo).sort(porFecha);
+      if (!items.length) return "";
+      const total = items.reduce((t, m) => t + Number(m.monto_ars), 0);
+      return `<li class="dia"><span>${g.titulo}</span><small>${formatearPesos(total)}</small></li>` +
+        items.map((m) => filaGastado(m, false)).join("");
+    }).join("");
+    return;
+  }
+  const items = [...gastadoCiclo].sort(orden === "fecha" ? porFecha : (a, b) => Number(b.monto_ars) - Number(a.monto_ars));
+  ul.innerHTML = items.map((m) => filaGastado(m, true)).join("");
+}
+
+// Monto, fecha, tipo (fijo, variable o cuota), detalle y categoría
+function filaGastado(m, conTipo) {
+  const tipo = m.tipoGasto === "Cuota" ? textoCuota(m.fecha_inicio, m.fecha_fin, m.fecha)
+    : m.tipoGasto === "Fijo" ? "Fijo" : "Variable";
+  const fecha = m.tipoGasto === "Variable" ? fechaCorta(m.fecha)
+    : (m.fecha <= hoy() ? "se debitó el " : "se debita el ") + fechaCorta(m.fecha);
+  const partes = [escapar(conEmoji(m.categoria)), fecha];
+  if (conTipo || m.tipoGasto === "Cuota") partes.push(tipo);
+  return `
+    <li>
+      <div class="crece">
+        <strong>${escapar(m.detalle)}</strong>
+        <small>${partes.join(" · ")}</small>
       </div>
       <span class="importe">${m.divisa === "USD"
         ? `${formatearMonto(Number(m.monto), "USD")}<br><small>${formatearPesos(Number(m.monto_ars))}</small>`

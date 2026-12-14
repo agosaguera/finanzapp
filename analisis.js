@@ -1,13 +1,18 @@
 // =====================================================================
-// Análisis de gastos (paso 9): ¿en qué se me va la plata?
-// Las barras leen gastos_por_categoria; la lista de detalle lee
-// movimientos_por_ciclo. Tocar una barra filtra la lista por categoría
-// Y por fijo/variable (lo que en Power BI necesitó el truco de la leyenda).
+// Dashboard (versión 6, paso 2; antes "En qué se va la plata")
+// Lee movimientos_por_ciclo (los gastos del ciclo) y resumen_ciclo (los
+// ingresos, para el % de cada categoría). Todas las cuentas salen de esos
+// movimientos, así las donas y las listas siempre suman lo mismo.
+//   1. Dona fijos contra variables
+//   2. Dona de fijos por categoría     → tocás una y ves sus fijos
+//   3. Dona de variables por categoría → tocás una y ves sus gastos
+//   4. Todas las categorías con su % sobre los ingresos → tocás y ves
 // =====================================================================
 
-let gastosAnalisis = [];   // movimientos del ciclo (solo gastos)
-let filtroAnalisis = null; // { categoria, tipo: "Fijo" | "Variable" | null }
-
+let gastosAnalisis = [];  // movimientos del ciclo (solo gastos)
+let cicloAnalisis = null; // la fila de resumen_ciclo del ciclo elegido
+const elegidaDona = { fijos: null, variables: null, todas: null };
+const partesDona = { fijos: [], variables: [] };
 
 function mensajeAnalisis(texto) {
   $("analisis-mensaje").textContent = texto;
@@ -38,114 +43,134 @@ $("analisis-ciclo").addEventListener("change", () => {
 
 async function cargarAnalisis() {
   const ciclo = cicloInicio;
-  filtroAnalisis = null;
-  const [g, m] = await Promise.all([
-    db.from("gastos_por_categoria").select("*").eq("ciclo", ciclo),
-    db.from("movimientos_por_ciclo")
-      .select("id, detalle, categoria, fijo_variable, fecha_inicio, monto, divisa, monto_ars")
-      .eq("ciclo", ciclo).eq("tipo", "Gasto")
-      .order("monto_ars", { ascending: false }),
-  ]);
+  elegidaDona.fijos = elegidaDona.variables = elegidaDona.todas = null;
+  ["detalle-fijos", "detalle-variables", "detalle-todas"].forEach((id) => { $(id).hidden = true; });
+  const { data, error } = await db.from("movimientos_por_ciclo")
+    .select("id, detalle, categoria, fijo_variable, modalidad, fecha_inicio, fecha_fin, ciclo_inicio, monto, divisa, monto_ars")
+    .eq("ciclo", ciclo).eq("tipo", "Gasto")
+    .order("monto_ars", { ascending: false });
   if (ciclo !== cicloInicio) return; // cambiaste de ciclo mientras cargaba
-  if (g.error || m.error) return mensajeAnalisis("No pude leer los gastos del ciclo.");
-  gastosAnalisis = m.data;
+  if (error) return mensajeAnalisis("No pude leer los gastos del ciclo.");
+  gastosAnalisis = data.map((m) => ({ ...m, categoria: nombreCategoria(m.categoria) }));
+  cicloAnalisis = resumenes.find((r) => r.ciclo === ciclo) || null;
 
-  const cats = g.data;
-  const fijos = cats.reduce((t, c) => t + Number(c.fijos), 0);
-  const variables = cats.reduce((t, c) => t + Number(c.variables), 0);
-  mostrarProporcion(fijos, variables);
-  barras("barras-fijos", cats, "fijos", "Fijo");
-  barras("barras-variables", cats, "variables", "Variable");
-  barras("barras-total", cats, "total", null);
-  mostrarDetalle();
+  const suma = (lista) => lista.reduce((t, m) => t + Number(m.monto_ars), 0);
+  const fijos = gastosAnalisis.filter((m) => m.fijo_variable === "Fijo");
+  const variables = gastosAnalisis.filter((m) => m.fijo_variable === "Variable");
+
+  // 1. Fijos contra variables
+  const fv = [
+    { nombre: "Fijos", valor: suma(fijos), color: "var(--fijo)" },
+    { nombre: "Variables", valor: suma(variables), color: "var(--variable)" },
+  ];
+  const total = fv[0].valor + fv[1].valor;
+  dibujarDona($("dona-fv"), fv, `<small>Total</small><b>${formatearPesos(total)}</b>`);
+  $("leyenda-fv").innerHTML = total > 0
+    ? fv.map((p) => filaLeyenda(p, total, false)).join("")
+    : '<li class="vacio">Sin gastos en este ciclo.</li>';
+
+  // 2 y 3. Por categoría
+  dibujarDonaCategorias("fijos", fijos);
+  dibujarDonaCategorias("variables", variables);
+
+  // 4. Todas las categorías, % sobre los ingresos
+  dibujarTodas();
 }
 
-function mostrarProporcion(fijos, variables) {
-  const total = fijos + variables;
-  ponerNumero("n-total-gastado", total);
-  if (total <= 0) {
-    $("proporcion").innerHTML = "";
-    $("proporcion").setAttribute("aria-label", "Sin gastos");
-    $("proporcion-leyenda").innerHTML = '<span style="--c:transparent">Sin datos</span>';
-    return;
-  }
-  const pf = Math.round((fijos / total) * 100);
-  const pv = 100 - pf;
-  $("proporcion").innerHTML = `<div class="fijo" style="width:${(fijos / total) * 100}%"></div><div class="variable" style="width:${(variables / total) * 100}%"></div>`;
-  $("proporcion").setAttribute("aria-label", `Fijos ${pf} %, variables ${pv} %`);
-  $("proporcion-leyenda").innerHTML =
-    `<span style="--c:var(--marca)">Fijos ${pf} % · ${formatearPesos(fijos)}</span>` +
-    `<span style="--c:var(--variable)">Variables ${pv} % · ${formatearPesos(variables)}</span>`;
+// Suma por categoría: [{ categoria, valor }]
+function porCategoria(lista) {
+  const m = new Map();
+  lista.forEach((g) => m.set(g.categoria, (m.get(g.categoria) || 0) + Number(g.monto_ars)));
+  return [...m].map(([categoria, valor]) => ({ categoria, valor }));
 }
 
-// Barras horizontales, de la más grande a la más chica.
-// tipo: "Fijo", "Variable" o null (total, sin distinguir).
-function barras(id, cats, campo, tipo) {
-  const filas = cats.filter((c) => Number(c[campo]) > 0).sort((a, b) => Number(b[campo]) - Number(a[campo]));
-  const ul = $(id);
-  if (!filas.length) {
-    ul.innerHTML = '<li class="vacio">Sin datos.</li>';
-    return;
-  }
-  const maximo = Number(filas[0][campo]);
-  const clase = tipo === "Fijo" ? "fijo" : tipo === "Variable" ? "variable" : "total";
-  ul.innerHTML = filas.map((c) => `
-    <li data-categoria="${escapar(c.categoria)}" data-tipo="${tipo || ""}" role="button" tabindex="0">
-      <div class="fila"><span>${escapar(conEmoji(c.categoria))}</span><span>${formatearPesos(Number(c[campo]))}</span></div>
-      <div class="pista"><div class="${clase}" style="width:${(Number(c[campo]) / maximo) * 100}%"></div></div>
-    </li>`).join("");
+function dibujarDonaCategorias(cual, lista) {
+  const partes = partesPorCategoria(porCategoria(lista));
+  partesDona[cual] = partes;
+  const total = partes.reduce((t, p) => t + p.valor, 0);
+  dibujarDona($("dona-" + cual), partes, `<small>${cual === "fijos" ? "Fijos" : "Variables"}</small><b>${formatearPesos(total)}</b>`,
+    (clave) => elegirEnDona(cual, clave));
+  $("leyenda-" + cual).innerHTML = partes.length
+    ? partes.map((p) => filaLeyenda(p, total, p.clave === elegidaDona[cual])).join("")
+    : '<li class="vacio">Sin gastos en este ciclo.</li>';
 }
 
-function elegirBarra(li) {
-  const nuevo = { categoria: li.dataset.categoria, tipo: li.dataset.tipo || null };
-  const igual = filtroAnalisis && filtroAnalisis.categoria === nuevo.categoria && filtroAnalisis.tipo === nuevo.tipo;
-  filtroAnalisis = igual ? null : nuevo; // tocar de nuevo la misma barra la suelta
-  mostrarDetalle();
-  if (filtroAnalisis) $("bloque-detalle").scrollIntoView({ behavior: "smooth", block: "start" });
+// Tocar una porción o un renglón: muestra esos gastos. Tocar de nuevo los esconde.
+function elegirEnDona(cual, clave) {
+  elegidaDona[cual] = elegidaDona[cual] === clave ? null : clave;
+  const parte = partesDona[cual].find((p) => p.clave === elegidaDona[cual]);
+  document.querySelectorAll(`#leyenda-${cual} li`).forEach((li) => li.classList.toggle("elegida", li.dataset.clave === elegidaDona[cual]));
+  document.querySelectorAll(`#dona-${cual} .porcion`).forEach((c) => c.classList.toggle("apagada", !!parte && c.dataset.clave !== parte.clave));
+  const caja = $("detalle-" + cual);
+  if (!parte) { caja.hidden = true; return; }
+  const tipo = cual === "fijos" ? "Fijo" : "Variable";
+  const lista = gastosAnalisis.filter((m) => m.fijo_variable === tipo && parte.categorias.includes(m.categoria));
+  mostrarDetalleDona(caja, parte.nombre, lista, parte.clave === "__otras");
 }
-document.querySelectorAll(".barras").forEach((ul) => {
-  ul.addEventListener("click", (e) => {
-    const li = e.target.closest("li[data-categoria]");
-    if (li) elegirBarra(li);
-  });
-  ul.addEventListener("keydown", (e) => {
-    const li = e.target.closest("li[data-categoria]");
-    if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); elegirBarra(li); }
-  });
-});
-$("boton-quitar-filtro").addEventListener("click", () => {
-  filtroAnalisis = null;
-  mostrarDetalle();
-});
 
-function mostrarDetalle() {
-  const f = filtroAnalisis;
-  document.querySelectorAll(".barras li[data-categoria]").forEach((li) => {
-    li.classList.toggle("elegida", !!f && li.dataset.categoria === f.categoria && (li.dataset.tipo || null) === f.tipo);
-  });
-  const filas = f
-    ? gastosAnalisis.filter((m) => m.categoria === f.categoria && (!f.tipo || m.fijo_variable === f.tipo))
-    : gastosAnalisis;
-  $("titulo-detalle").textContent = f
-    ? `${f.categoria}${f.tipo ? (f.tipo === "Fijo" ? " · fijos" : " · variables") : ""}`
-    : "Todos los gastos";
-  $("boton-quitar-filtro").hidden = !f;
-
-  const ul = $("lista-detalle");
-  if (!filas.length) {
-    ul.innerHTML = '<li class="vacio">Sin gastos en este ciclo.</li>';
-    return;
-  }
+function mostrarDetalleDona(caja, titulo, lista, conCategoria) {
+  const filas = [...lista].sort((a, b) => Number(b.monto_ars) - Number(a.monto_ars));
   const total = filas.reduce((t, m) => t + Number(m.monto_ars), 0);
-  ul.innerHTML = filas.map((m) => `
+  caja.innerHTML = `
+    <h3>${escapar(titulo)}</h3>
+    <ul class="lista">${filas.length ? filas.map((m) => filaGastoDashboard(m, conCategoria)).join("") : '<li class="vacio">Sin gastos.</li>'}
+      ${filas.length > 1 ? `<li class="total"><div class="crece"><strong>Total</strong></div><span class="importe"><strong>${formatearPesos(total)}</strong></span></li>` : ""}
+    </ul>`;
+  caja.hidden = false;
+  caja.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+// Un gasto del Dashboard: nombre, fecha (la del débito, para los fijos) y cuota si corresponde
+function filaGastoDashboard(m, conCategoria) {
+  const fecha = m.fijo_variable === "Fijo" ? fechaEnCiclo(m.fecha_inicio, m.ciclo_inicio) : m.fecha_inicio;
+  const partes = [];
+  if (conCategoria) partes.push(escapar(conEmoji(m.categoria)));
+  partes.push(fechaCorta(fecha));
+  if (m.modalidad === "Cuota") partes.push(textoCuota(m.fecha_inicio, m.fecha_fin, fecha));
+  else if (m.fijo_variable === "Fijo") partes.push("Se repite");
+  return `
     <li>
       <div class="crece">
         <strong>${escapar(m.detalle)}</strong>
-        <small>${escapar(m.categoria)} · ${m.fijo_variable === "Fijo" ? "fijo" : fechaCorta(m.fecha_inicio)}</small>
+        <small>${partes.join(" · ")}</small>
       </div>
       <span class="importe">${m.divisa === "USD"
         ? `${formatearMonto(Number(m.monto), "USD")}<br><small>${formatearPesos(Number(m.monto_ars))}</small>`
         : formatearPesos(Number(m.monto_ars))}</span>
-    </li>`).join("") +
-    `<li><div class="crece"><strong>Total</strong></div><span class="importe"><strong>${formatearPesos(total)}</strong></span></li>`;
+    </li>`;
 }
+
+function dibujarTodas() {
+  const ul = $("lista-todas");
+  const ingresos = cicloAnalisis ? Number(cicloAnalisis.ingresos) : 0;
+  const filas = porCategoria(gastosAnalisis).sort((a, b) => b.valor - a.valor);
+  if (!filas.length) { ul.innerHTML = '<li class="vacio">Sin gastos en este ciclo.</li>'; return; }
+  ul.innerHTML = filas.map((f) => `
+    <li data-clave="${escapar(f.categoria)}" role="button" tabindex="0" class="${f.categoria === elegidaDona.todas ? "elegida" : ""}">
+      <span class="crece">${escapar(conEmoji(f.categoria))}</span>
+      <span class="pct">${ingresos > 0 ? (Math.round((f.valor / ingresos) * 1000) / 10).toLocaleString("es-AR") + " %" : "—"}</span>
+      <span class="importe">${formatearPesos(f.valor)}</span>
+    </li>`).join("") + (ingresos > 0 ? "" : '<li class="vacio">Sin ingresos cargados: no se puede calcular el %.</li>');
+}
+
+function elegirEnTodas(clave) {
+  elegidaDona.todas = elegidaDona.todas === clave ? null : clave;
+  document.querySelectorAll("#lista-todas li").forEach((li) => li.classList.toggle("elegida", li.dataset.clave === elegidaDona.todas));
+  const caja = $("detalle-todas");
+  if (!elegidaDona.todas) { caja.hidden = true; return; }
+  mostrarDetalleDona(caja, conEmoji(clave), gastosAnalisis.filter((m) => m.categoria === clave), false);
+}
+
+// Tocar (o Enter) en los renglones de las leyendas y de la lista
+[["leyenda-fijos", (c) => elegirEnDona("fijos", c)],
+ ["leyenda-variables", (c) => elegirEnDona("variables", c)],
+ ["lista-todas", elegirEnTodas]].forEach(([id, fn]) => {
+  $(id).addEventListener("click", (e) => {
+    const li = e.target.closest("li[data-clave]");
+    if (li) fn(li.dataset.clave);
+  });
+  $(id).addEventListener("keydown", (e) => {
+    const li = e.target.closest("li[data-clave]");
+    if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); fn(li.dataset.clave); }
+  });
+});
