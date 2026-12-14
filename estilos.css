@@ -717,3 +717,14 @@ select.invalido { border-color: var(--error); outline: 2px solid var(--error); }
 .columna:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
 .lista.categorias.tocable li { flex-direction: row; align-items: center; }
 .centro-dona b { font-size: 0.82rem; }
+
+/* Versión 6: gasto por categoría en Inicio */
+.reservas .nombre-cat { font-weight: 700; }
+.reservas .detalle { color: var(--suave); }
+.pct-uso { font-weight: 800; font-variant-numeric: tabular-nums; }
+.pct-uso.verde { color: var(--verde-tinta); }
+.pct-uso.naranja { color: #c2620a; }
+.pct-uso.rojo { color: var(--rojo-tinta); }
+@media (prefers-color-scheme: dark) { .pct-uso.naranja { color: #ffb066; } }
+.numero-boton { flex-wrap: wrap; row-gap: 0; column-gap: 6px; }
+.numero-boton strong { overflow: visible; text-overflow: clip; }

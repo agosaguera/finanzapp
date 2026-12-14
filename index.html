@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
   <!-- El ?v= obliga al celu a bajar la versión nueva: subilo en cada cambio -->
-  <link rel="stylesheet" href="estilos.css?v=6.2">
+  <link rel="stylesheet" href="estilos.css?v=6.3">
 </head>
 <body>
 
@@ -235,14 +235,12 @@
       </span>
     </button>
 
-    <!-- Versión 6: las reservas se mudaron de Semanal a Inicio -->
-    <details class="tarjeta acordeon">
-      <summary><h2>Reservas por categoría</h2></summary>
-      <div class="contenido">
-        <p class="ayuda ayuda-lista">Lo que te queda de cada una. Tocá una para ver sus gastos.</p>
-        <ul id="inicio-reservas" class="lista semanas"></ul>
-      </div>
-    </details>
+    <!-- Versión 6: gasto por categoría (antes "Reservas por categoría", en Semanal), siempre abierto -->
+    <section class="tarjeta">
+      <h2>Gasto por categoría</h2>
+      <p class="ayuda ayuda-lista">Gastos variables del ciclo. Primero las categorías con presupuesto. Tocá una para ver sus gastos.</p>
+      <ul id="inicio-reservas" class="lista semanas reservas"></ul>
+    </section>
 
     <section class="tarjeta" id="bloque-reserva" hidden>
       <div class="barra">
@@ -585,16 +583,16 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=6.2"></script>
-  <script src="montos.js?v=6.2"></script>
-  <script src="app.js?v=6.2"></script>
-  <script src="ciclo.js?v=6.2"></script>
-  <script src="fijos.js?v=6.2"></script>
-  <script src="categorias.js?v=6.2"></script>
-  <script src="inicio.js?v=6.2"></script>
-  <script src="semanal.js?v=6.2"></script>
-  <script src="cuotas.js?v=6.2"></script>
-  <script src="dona.js?v=6.2"></script>
-  <script src="analisis.js?v=6.2"></script>
+  <script src="config.js?v=6.3"></script>
+  <script src="montos.js?v=6.3"></script>
+  <script src="app.js?v=6.3"></script>
+  <script src="ciclo.js?v=6.3"></script>
+  <script src="fijos.js?v=6.3"></script>
+  <script src="categorias.js?v=6.3"></script>
+  <script src="inicio.js?v=6.3"></script>
+  <script src="semanal.js?v=6.3"></script>
+  <script src="cuotas.js?v=6.3"></script>
+  <script src="dona.js?v=6.3"></script>
+  <script src="analisis.js?v=6.3"></script>
 </body>
 </html>

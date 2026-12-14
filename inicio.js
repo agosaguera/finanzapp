@@ -83,9 +83,19 @@ async function mostrarCiclo() {
     db.from("gastos_por_categoria").select("*").eq("ciclo", cicloInicio),
   ]);
   if (cicloInicio !== x.ciclo) return; // cambiaste de ciclo mientras cargaba
-  ul.innerHTML = cat.error
-    ? '<li class="vacio">No pude leer las categorías.</li>'
-    : cat.data.length ? cat.data.map(filaReserva).join("") : '<li class="vacio">Sin datos.</li>';
+  if (cat.error) {
+    ul.innerHTML = '<li class="vacio">No pude leer las categorías.</li>';
+  } else {
+    // Primero las que tienen presupuesto en este ciclo; después las que no (con gastos variables)
+    const conPres = cat.data.filter((c) => c.presupuesto !== null && c.presupuesto !== undefined);
+    const nombres = new Set(conPres.map((c) => c.categoria));
+    const sinPres = (gas.error ? [] : gas.data)
+      .filter((g) => !nombres.has(g.categoria) && Number(g.variables) > 0)
+      .map((g) => ({ categoria: g.categoria, presupuesto: null, gastado: g.variables, porcentaje: null, estado: "Sin datos" }))
+      .sort((a, b) => Number(b.gastado) - Number(a.gastado));
+    const filas = [...conPres, ...sinPres];
+    ul.innerHTML = filas.length ? filas.map(filaReserva).join("") : '<li class="vacio">Sin gastos en este ciclo.</li>';
+  }
   mostrarAlertaDesconocidos(gas);
   mostrarDona(gas);
 }
@@ -135,29 +145,27 @@ function mostrarDona(gas) {
 
 let reservaElegida = null;
 
-// Una categoría como reserva: cuánto te queda de lo que le asignaste
+// Una categoría: presupuestado, gastado, la barra y el % (verde < 60, naranja 60–100, rojo > 100)
 function filaReserva(c) {
   const gastado = Number(c.gastado);
   const tienePres = c.presupuesto !== null && c.presupuesto !== undefined;
-  const queda = tienePres ? Number(c.presupuesto) - gastado : null;
-  const pct = c.porcentaje === null || c.porcentaje === undefined ? null : Math.floor(Number(c.porcentaje) * 100);
+  const pct = tienePres && Number(c.presupuesto) > 0 ? Math.round((gastado / Number(c.presupuesto)) * 100) : null;
   const clase = c.estado === "Vengo bien" ? "verde" : c.estado === "Me pasé" ? "rojo" : "sin-datos";
-  const linea = !tienePres
-    ? `Gastado ${formatearPesos(gastado)} · sin presupuesto`
-    : queda < -0.5
-      ? `Te pasaste ${formatearPesos(-queda)} (tenías ${formatearPesos(Number(c.presupuesto))})`
-      : `Quedan ${formatearPesos(queda)} de ${formatearPesos(Number(c.presupuesto))}`;
+  const colorPct = pct === null ? "" : pct > 100 ? "rojo" : pct >= 60 ? "naranja" : "verde";
   const barra = pct === null ? "" : `
       <div class="barra-uso"><div class="${clase}" style="width:${Math.min(Math.max(pct, 0), 100)}%"></div></div>`;
   return `
     <li class="${c.categoria === reservaElegida ? "elegida" : ""}" data-categoria="${escapar(c.categoria)}" role="button" tabindex="0">
       <div class="fila">
-        <span>${escapar(conEmoji(c.categoria))}</span>
-        <span class="estado ${clase === "verde" ? "bien" : clase === "rojo" ? "paso" : "sin-datos"}">${escapar(c.estado)}</span>
+        <span class="nombre-cat">${escapar(conEmoji(c.categoria))}</span>
+        ${tienePres && c.estado !== "Sin datos" ? `<span class="estado ${clase === "verde" ? "bien" : "paso"}">${escapar(c.estado)}</span>` : ""}
       </div>
       <div class="detalle">
-        <span>${linea}</span>
-        <span>${pct === null ? "" : pct + " %"}</span>
+        <span>Presupuestado: ${tienePres ? formatearPesos(Number(c.presupuesto)) : "sin presupuesto"}</span>
+      </div>
+      <div class="detalle">
+        <span>Gastado: ${formatearPesos(gastado)}</span>
+        ${pct === null ? "" : `<span class="pct-uso ${colorPct}">${pct} %</span>`}
       </div>${barra}
     </li>`;
 }
