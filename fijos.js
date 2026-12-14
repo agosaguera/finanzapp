@@ -66,6 +66,11 @@ async function abrirFijos() {
 // Versión 6: dona de cuotas contra recurrentes (montos de este ciclo, en pesos).
 // Tocando una porción, la lista muestra solo esas; tocando de nuevo, todas.
 let filtroFijos = null; // null, "Cuota" o "Recurrente"
+let metodoFijos = "";   // versión 7: "" (todos), "Débito", "BBVA" o "Mercado Crédito"
+document.querySelectorAll('input[name="metodo-fijos"]').forEach((r) => r.addEventListener("change", () => {
+  metodoFijos = valorDe("metodo-fijos");
+  dibujarFijos();
+}));
 
 function enPesos(f, monto) {
   const actual = cicloActual();
@@ -78,7 +83,7 @@ function dibujarDonaFijos(inicio) {
     .reduce((t, f) => t + enPesos(f, montoVigente(f, inicio)), 0);
   const partes = [
     { clave: "Cuota", nombre: "Cuotas", valor: suma("Cuota"), color: "var(--cat-1)" },
-    { clave: "Recurrente", nombre: "Se repiten", valor: suma("Recurrente"), color: "var(--cat-2)" },
+    { clave: "Recurrente", nombre: "Recurrentes", valor: suma("Recurrente"), color: "var(--cat-2)" },
   ];
   const total = partes[0].valor + partes[1].valor;
   dibujarDona($("dona-tipos-fijos"), partes, `<small>Por mes</small><b>${formatearPesos(total)}</b>`, elegirTipoFijo);
@@ -110,26 +115,36 @@ function dibujarFijos() {
   const actual = cicloActual();
   const inicio = actual ? actual.fecha_inicio : hoy();
   dibujarDonaFijos(inicio);
-  const visibles = filtroFijos ? fijos.filter((f) => (f.modalidad === "Cuota" ? "Cuota" : "Recurrente") === filtroFijos) : fijos;
-  $("ayuda-fijos").textContent = filtroFijos
-    ? `Mostrando solo ${filtroFijos === "Cuota" ? "cuotas" : "los que se repiten"}. Tocá de nuevo la dona para ver todos. Tocá uno para cambiarle el monto o cancelarlo.`
-    : "Cuotas y los que se repiten, todos juntos. Tocá uno para cambiarle el monto o cancelarlo.";
+  const visibles = fijos
+    .filter((f) => !filtroFijos || (f.modalidad === "Cuota" ? "Cuota" : "Recurrente") === filtroFijos)
+    .filter((f) => !metodoFijos || f.metodo_pago === metodoFijos);
+  $("ayuda-fijos").textContent = (filtroFijos
+    ? `Mostrando solo ${filtroFijos === "Cuota" ? "cuotas" : "recurrentes"}. Tocá de nuevo la dona para ver todos. `
+    : "Cuotas y recurrentes, todos juntos. ") + "Tocá uno para cambiarle el monto o cancelarlo.";
+  if (!visibles.length) {
+    ul.innerHTML = `<li class="vacio">No hay fijos${metodoFijos ? " con " + escapar(metodoFijos) : ""}${filtroFijos ? " de ese tipo" : ""}.</li>`;
+    return;
+  }
+  const totalVisible = visibles.reduce((t, f) => t + enPesos(f, montoVigente(f, inicio)), 0);
   ul.innerHTML = visibles.map((f) => {
     const ahora = montoVigente(f, inicio);
     const prox = montoProximo(f, inicio);
     const tipo = f.modalidad === "Cuota"
       ? `${textoCuota(f.fecha_inicio, f.fecha_fin, actual ? fechaEnCiclo(f.fecha_inicio, inicio) : hoy())} · termina ${fechaLarga(f.fecha_fin)}`
-      : f.fecha_fin ? `se repite · último pago ${fechaCorta(f.fecha_fin)}` : "se repite";
+      : f.fecha_fin ? `recurrente · último pago ${fechaCorta(f.fecha_fin)}` : "recurrente";
     return `
     <li class="${fijoElegido && fijoElegido.id === f.id ? "elegida" : ""}" data-id="${f.id}" role="button" tabindex="0">
       <div class="crece">
         <strong>${escapar(f.detalle)}</strong>
         <small>${escapar(f.categoria)} · ${tipo}</small>
+        <small class="metodo-tag">${f.metodo_pago ? "💳 " + escapar(f.metodo_pago) : '<span class="falta">Sin método de pago</span>'}</small>
         ${prox !== null ? `<small class="ok">Próximo ciclo: ${formatearMonto(prox, f.divisa)}</small>` : ""}
       </div>
       <span class="importe">${formatearMonto(ahora, f.divisa)}</span>
     </li>`;
-  }).join("");
+  }).join("") + `
+    <li class="total"><div class="crece"><strong>Total por mes${metodoFijos ? " con " + escapar(metodoFijos) : ""}</strong></div>
+      <span class="importe"><strong>${formatearPesos(totalVisible)}</strong></span></li>`;
 }
 
 function abrirPanelFijo(f) {
@@ -270,4 +285,73 @@ $("boton-corregir-fijo").addEventListener("click", async () => {
   cerrarPanelFijo();
   mostrar("carga");
   await editarMovimiento(id);
+});
+
+
+// =====================================================================
+// Tus variables (versión 7): misma lógica que Tus fijos, para los gastos
+// variables del ciclo en curso. Dona por categoría ("Sin categoría" si falta)
+// y el listado abajo; tocar una categoría filtra la lista.
+// =====================================================================
+
+let variablesCiclo = [];
+let partesVariables = [];
+let filtroVariables = null; // clave de la porción elegida
+
+async function abrirTusVariables() {
+  const actual = cicloActual();
+  const ul = $("lista-tus-variables");
+  filtroVariables = null;
+  if (!actual) { ul.innerHTML = '<li class="vacio">Todavía no hay un ciclo en curso.</li>'; return; }
+  const { data, error } = await db.from("movimientos_por_ciclo")
+    .select("id, detalle, categoria, fecha_inicio, monto, divisa, monto_ars")
+    .eq("ciclo", actual.nombre).eq("tipo", "Gasto").eq("fijo_variable", "Variable")
+    .order("fecha_inicio", { ascending: false });
+  if (error) { ul.innerHTML = '<li class="vacio">No pude leer tus variables.</li>'; return; }
+  variablesCiclo = data.map((m) => ({ ...m, categoria: nombreCategoria(m.categoria) }));
+  dibujarTusVariables();
+}
+
+function dibujarTusVariables() {
+  const m = new Map();
+  variablesCiclo.forEach((g) => m.set(g.categoria, (m.get(g.categoria) || 0) + Number(g.monto_ars)));
+  partesVariables = partesPorCategoria([...m].map(([categoria, valor]) => ({ categoria, valor })));
+  const total = partesVariables.reduce((t, p) => t + p.valor, 0);
+  dibujarDona($("dona-tus-variables"), partesVariables, `<small>Variables</small><b>${formatearPesos(total)}</b>`, elegirVariable);
+  $("leyenda-tus-variables").innerHTML = partesVariables.length
+    ? partesVariables.map((p) => filaLeyenda(p, total, p.clave === filtroVariables)).join("")
+    : '<li class="vacio">Sin gastos variables en este ciclo.</li>';
+  const parte = partesVariables.find((p) => p.clave === filtroVariables);
+  document.querySelectorAll("#dona-tus-variables .porcion").forEach((c) => c.classList.toggle("apagada", !!parte && c.dataset.clave !== parte.clave));
+  const visibles = parte ? variablesCiclo.filter((g) => parte.categorias.includes(g.categoria)) : variablesCiclo;
+  $("ayuda-tus-variables").textContent = parte
+    ? `Mostrando solo ${parte.nombre}. Tocala de nuevo para ver todos.`
+    : "Los gastos variables del ciclo en curso. Tocá una categoría para ver solo esos.";
+  const ul = $("lista-tus-variables");
+  if (!visibles.length) { ul.innerHTML = '<li class="vacio">Sin gastos variables en este ciclo.</li>'; return; }
+  const suma = visibles.reduce((t, g) => t + Number(g.monto_ars), 0);
+  ul.innerHTML = visibles.map((g) => `
+    <li>
+      <div class="crece">
+        <strong>${escapar(g.detalle)}</strong>
+        <small>${escapar(conEmoji(g.categoria))} · ${fechaCorta(g.fecha_inicio)}</small>
+      </div>
+      <span class="importe">${g.divisa === "USD"
+        ? `${formatearMonto(Number(g.monto), "USD")}<br><small>${formatearPesos(Number(g.monto_ars))}</small>`
+        : formatearPesos(Number(g.monto_ars))}</span>
+    </li>`).join("") + `
+    <li class="total"><div class="crece"><strong>Total</strong></div><span class="importe"><strong>${formatearPesos(suma)}</strong></span></li>`;
+}
+
+function elegirVariable(clave) {
+  filtroVariables = filtroVariables === clave ? null : clave;
+  dibujarTusVariables();
+}
+$("leyenda-tus-variables").addEventListener("click", (e) => {
+  const li = e.target.closest("li[data-clave]");
+  if (li) elegirVariable(li.dataset.clave);
+});
+$("leyenda-tus-variables").addEventListener("keydown", (e) => {
+  const li = e.target.closest("li[data-clave]");
+  if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); elegirVariable(li.dataset.clave); }
 });

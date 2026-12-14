@@ -127,7 +127,7 @@ function filaGastoDashboard(m, conCategoria) {
   if (conCategoria) partes.push(escapar(conEmoji(m.categoria)));
   partes.push(fechaCorta(fecha));
   if (m.modalidad === "Cuota") partes.push(textoCuota(m.fecha_inicio, m.fecha_fin, fecha));
-  else if (m.fijo_variable === "Fijo") partes.push("Se repite");
+  else if (m.fijo_variable === "Fijo") partes.push("Recurrente");
   return `
     <li>
       <div class="crece">

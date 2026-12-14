@@ -259,7 +259,7 @@ async function cargarGastado(bajar) {
 
 const GRUPOS_GASTADO = [
   { tipo: "Cuota", titulo: "Cuotas" },
-  { tipo: "Fijo", titulo: "Fijos que se repiten" },
+  { tipo: "Fijo", titulo: "Recurrentes" },
   { tipo: "Variable", titulo: "Variables" },
 ];
 
@@ -285,7 +285,7 @@ function dibujarGastado() {
 // Monto, fecha, tipo (fijo, variable o cuota), detalle y categoría
 function filaGastado(m, conTipo) {
   const tipo = m.tipoGasto === "Cuota" ? textoCuota(m.fecha_inicio, m.fecha_fin, m.fecha)
-    : m.tipoGasto === "Fijo" ? "Fijo" : "Variable";
+    : m.tipoGasto === "Fijo" ? "Recurrente" : "Variable";
   const fecha = m.tipoGasto === "Variable" ? fechaCorta(m.fecha)
     : (m.fecha <= hoy() ? "se debitó el " : "se debita el ") + fechaCorta(m.fecha);
   const partes = [escapar(conEmoji(m.categoria)), fecha];

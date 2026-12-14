@@ -760,3 +760,17 @@ input[type="month"] {
   font: inherit; font-size: 16px; color: var(--texto); background: var(--campo); border: 1px solid var(--borde);
   padding: 12px; min-height: 48px; width: 100%;
 }
+
+/* Versión 7: filtro por método en Tus fijos */
+.filtro-metodo label { font-size: 0.82rem; padding: 10px 4px; }
+.metodo-tag { font-size: 0.8rem; }
+
+/* Versión 7: Tarjeta, un bloque por método */
+.tarjeta-metodo .cabeza-metodo {
+  font: inherit; color: inherit; background: transparent; border: 0; padding: 0; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px;
+}
+.tarjeta-metodo .cabeza-metodo strong { display: block; font-size: 1.4rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tarjeta-metodo .ver { font-size: 0.85rem; font-weight: 700; color: var(--marca); white-space: nowrap; }
+.tarjeta-metodo .cabeza-metodo:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; border-radius: 10px; }
+#por-metodo { display: contents; }
