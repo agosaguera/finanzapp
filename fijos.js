@@ -63,18 +63,63 @@ async function abrirFijos() {
   }
 }
 
+// Versión 6: dona de cuotas contra recurrentes (montos de este ciclo, en pesos).
+// Tocando una porción, la lista muestra solo esas; tocando de nuevo, todas.
+let filtroFijos = null; // null, "Cuota" o "Recurrente"
+
+function enPesos(f, monto) {
+  const actual = cicloActual();
+  return f.divisa === "USD" ? monto * Number(actual && actual.cotizacion ? actual.cotizacion : 0) : monto;
+}
+
+function dibujarDonaFijos(inicio) {
+  const suma = (tipo) => fijos
+    .filter((f) => (f.modalidad === "Cuota" ? "Cuota" : "Recurrente") === tipo)
+    .reduce((t, f) => t + enPesos(f, montoVigente(f, inicio)), 0);
+  const partes = [
+    { clave: "Cuota", nombre: "Cuotas", valor: suma("Cuota"), color: "var(--cat-1)" },
+    { clave: "Recurrente", nombre: "Se repiten", valor: suma("Recurrente"), color: "var(--cat-2)" },
+  ];
+  const total = partes[0].valor + partes[1].valor;
+  dibujarDona($("dona-tipos-fijos"), partes, `<small>Por mes</small><b>${formatearPesos(total)}</b>`, elegirTipoFijo);
+  $("leyenda-tipos-fijos").innerHTML = partes.map((p) => filaLeyenda(p, total, p.clave === filtroFijos)).join("");
+  document.querySelectorAll("#dona-tipos-fijos .porcion").forEach((c) => c.classList.toggle("apagada", !!filtroFijos && c.dataset.clave !== filtroFijos));
+}
+
+function elegirTipoFijo(clave) {
+  filtroFijos = filtroFijos === clave ? null : clave;
+  dibujarFijos();
+}
+$("leyenda-tipos-fijos").addEventListener("click", (e) => {
+  const li = e.target.closest("li[data-clave]");
+  if (li) elegirTipoFijo(li.dataset.clave);
+});
+$("leyenda-tipos-fijos").addEventListener("keydown", (e) => {
+  const li = e.target.closest("li[data-clave]");
+  if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); elegirTipoFijo(li.dataset.clave); }
+});
+
 function dibujarFijos() {
   const ul = $("lista-fijos");
   if (!fijos.length) {
     ul.innerHTML = '<li class="vacio">No tenés fijos vigentes.</li>';
+    $("dona-tipos-fijos").innerHTML = "";
+    $("leyenda-tipos-fijos").innerHTML = "";
     return;
   }
   const actual = cicloActual();
   const inicio = actual ? actual.fecha_inicio : hoy();
-  ul.innerHTML = fijos.map((f) => {
+  dibujarDonaFijos(inicio);
+  const visibles = filtroFijos ? fijos.filter((f) => (f.modalidad === "Cuota" ? "Cuota" : "Recurrente") === filtroFijos) : fijos;
+  $("ayuda-fijos").textContent = filtroFijos
+    ? `Mostrando solo ${filtroFijos === "Cuota" ? "cuotas" : "los que se repiten"}. Tocá de nuevo la dona para ver todos. Tocá uno para cambiarle el monto o cancelarlo.`
+    : "Cuotas y los que se repiten, todos juntos. Tocá uno para cambiarle el monto o cancelarlo.";
+  ul.innerHTML = visibles.map((f) => {
     const ahora = montoVigente(f, inicio);
     const prox = montoProximo(f, inicio);
-    const tipo = f.modalidad === "Cuota" ? `cuota hasta ${fechaCorta(f.fecha_fin)}` : f.fecha_fin ? `último pago ${fechaCorta(f.fecha_fin)}` : "recurrente";
+    const tipo = f.modalidad === "Cuota"
+      ? `${textoCuota(f.fecha_inicio, f.fecha_fin, actual ? fechaEnCiclo(f.fecha_inicio, inicio) : hoy())} · termina ${fechaLarga(f.fecha_fin)}`
+      : f.fecha_fin ? `se repite · último pago ${fechaCorta(f.fecha_fin)}` : "se repite";
     return `
     <li class="${fijoElegido && fijoElegido.id === f.id ? "elegida" : ""}" data-id="${f.id}" role="button" tabindex="0">
       <div class="crece">

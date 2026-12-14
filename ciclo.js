@@ -71,9 +71,12 @@ async function abrirCiclo() {
   cambiosReparto = camb.error ? [] : camb.data;
 
   const actual = ciclos.find((x) => x.en_curso);
-  $("ciclo-bajada").textContent = actual
-    ? `En curso: ${etiquetaCiclo(actual.nombre, actual.fecha_inicio)}, desde el ${fechaCorta(actual.fecha_inicio)}`
-    : "Todavía no hay ciclos.";
+  // Versión 6: "Ciclo en curso · Diciembre 2026" y "Desde el 05/12/2026 hasta: pendiente"
+  $("ciclo-bajada").innerHTML = actual
+    ? `<span>Ciclo en curso</span>
+       <strong>${escapar(etiquetaCiclo(actual.nombre, actual.fecha_inicio).replace(/^Ciclo\s+/i, ""))}</strong>
+       <small>Desde el ${fechaLarga(actual.fecha_inicio)} hasta: ${actual.fecha_fin ? fechaLarga(actual.fecha_fin) : "pendiente (cuando vuelvas a cobrar)"}</small>`
+    : "<strong>Todavía no hay ciclos</strong>";
 
   // Historial: agrupado por año, el más nuevo arriba
   let anio = null;

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
   <!-- El ?v= obliga al celu a bajar la versión nueva: subilo en cada cambio -->
-  <link rel="stylesheet" href="estilos.css?v=6.3">
+  <link rel="stylesheet" href="estilos.css?v=6.4">
 </head>
 <body>
 
@@ -393,7 +393,8 @@
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
       <h1>Presupuesto</h1>
-      <p class="bajada" id="ciclo-bajada"></p>
+      <!-- Versión 6: qué ciclo está en curso, bien grande -->
+      <div class="ciclo-actual" id="ciclo-bajada"></div>
     </header>
 
     <!-- Versión 5: botón grande para empezar un ciclo cuando cobrás -->
@@ -496,7 +497,13 @@
 
     <details class="tarjeta acordeon" data-recordar="tus-fijos">
       <summary><h2>Tus fijos</h2></summary>
-      <div class="contenido">      <p class="ayuda ayuda-lista">Tocá uno para cambiarle el monto o cancelarlo.</p>
+      <div class="contenido">
+      <!-- Versión 6: cuotas contra recurrentes; tocar una porción filtra la lista -->
+      <div class="grafico-dona">
+        <div id="dona-tipos-fijos" class="dona-svg"></div>
+        <ul id="leyenda-tipos-fijos" class="leyenda-lista tocable"></ul>
+      </div>
+      <p class="ayuda ayuda-lista" id="ayuda-fijos">Tocá uno para cambiarle el monto o cancelarlo.</p>
       <ul id="lista-fijos" class="lista fijos"></ul>
       <p id="fijos-aviso" class="mensaje ok" aria-live="polite" hidden></p>
       <button type="button" class="boton-chico" id="boton-cargar-variable" hidden>Cargarlo ahora como variable</button>
@@ -583,16 +590,16 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=6.3"></script>
-  <script src="montos.js?v=6.3"></script>
-  <script src="app.js?v=6.3"></script>
-  <script src="ciclo.js?v=6.3"></script>
-  <script src="fijos.js?v=6.3"></script>
-  <script src="categorias.js?v=6.3"></script>
-  <script src="inicio.js?v=6.3"></script>
-  <script src="semanal.js?v=6.3"></script>
-  <script src="cuotas.js?v=6.3"></script>
-  <script src="dona.js?v=6.3"></script>
-  <script src="analisis.js?v=6.3"></script>
+  <script src="config.js?v=6.4"></script>
+  <script src="montos.js?v=6.4"></script>
+  <script src="app.js?v=6.4"></script>
+  <script src="ciclo.js?v=6.4"></script>
+  <script src="fijos.js?v=6.4"></script>
+  <script src="categorias.js?v=6.4"></script>
+  <script src="inicio.js?v=6.4"></script>
+  <script src="semanal.js?v=6.4"></script>
+  <script src="cuotas.js?v=6.4"></script>
+  <script src="dona.js?v=6.4"></script>
+  <script src="analisis.js?v=6.4"></script>
 </body>
 </html>
