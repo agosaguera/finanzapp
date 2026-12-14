@@ -1,9 +1,9 @@
 // =====================================================================
-// Pantalla de inicio (paso 6)
+// Pantalla de inicio (paso 6, rearmada en la versión 6)
 // Muestra lo que ya calculan las vistas del paso 3: no hace cuentas.
-//   resumen_ciclo     → las tarjetas de arriba
-//   categorias_ciclo  → las 8 categorías con presupuesto
-//   ultimo_registro   → lo último que cargaste
+//   resumen_ciclo         → Disponible y las tarjetas de arriba
+//   gastos_por_categoria  → la dona de fijos y variables, y la alerta de Desconocidos
+//   categorias_ciclo      → las reservas por categoría (antes estaban en Semanal)
 // =====================================================================
 
 // Alerta de Desconocidos: qué parte de tus gastos variables no sabés en qué fue.
@@ -33,16 +33,13 @@ function ponerNumero(id, valor, textoSinDato) {
 
 async function abrirInicio() {
   mensajeInicio("");
-  const [r, u] = await Promise.all([
-    db.from("resumen_ciclo").select("*").order("fecha_inicio", { ascending: false }),
-    db.from("ultimo_registro").select("*"),
-  ]);
+  const r = await db.from("resumen_ciclo").select("*").order("fecha_inicio", { ascending: false });
   if (r.error) return mensajeInicio("No pude leer los ciclos. ¿Corriste el paso 4 en Supabase?");
   resumenes = r.data;
 
   if (!resumenes.length) {
     $("inicio-ciclo").innerHTML = '<option value="">Sin ciclos</option>';
-    return mensajeInicio("Todavía no hay ciclos. Cargá uno en la pantalla Ciclo.");
+    return mensajeInicio("Todavía no hay ciclos. Cargá uno en la pantalla Presupuesto.");
   }
   if (!resumenes.some((x) => x.ciclo === cicloInicio)) {
     cicloInicio = (resumenes.find((x) => x.en_curso) || resumenes[0]).ciclo;
@@ -50,7 +47,6 @@ async function abrirInicio() {
   $("inicio-ciclo").innerHTML = opcionesCiclos(resumenes);
   $("inicio-ciclo").value = cicloInicio;
 
-  mostrarUltimo(u);
   mostrarCiclo();
 }
 
@@ -75,20 +71,17 @@ async function mostrarCiclo() {
   if (Number(x.ingresos) === 0) mensajeInicio("Todavía no hay ingresos cargados en este ciclo.");
   else mensajeInicio("");
 
-  const ul = $("lista-categorias");
+  reservaElegida = null;
+  $("bloque-reserva").hidden = true;
+  const ul = $("inicio-reservas");
   const [cat, gas] = await Promise.all([
     db.from("categorias_ciclo").select("*").eq("ciclo", cicloInicio).order("categoria"),
     db.from("gastos_por_categoria").select("*").eq("ciclo", cicloInicio),
   ]);
   if (cicloInicio !== x.ciclo) return; // cambiaste de ciclo mientras cargaba
-  if (cat.error) {
-    ul.innerHTML = '<li class="vacio">No pude leer las categorías.</li>';
-  } else if (!cat.data.length) {
-    ul.innerHTML = '<li class="vacio">Sin datos.</li>';
-  } else {
-    ul.innerHTML = cat.data.map(filaCategoria).join("");
-  }
-  mostrarSinPresupuesto(cat.error ? [] : cat.data.map((c) => c.categoria), gas);
+  ul.innerHTML = cat.error
+    ? '<li class="vacio">No pude leer las categorías.</li>'
+    : cat.data.length ? cat.data.map(filaReserva).join("") : '<li class="vacio">Sin datos.</li>';
   mostrarAlertaDesconocidos(gas);
   mostrarDona(gas);
 }
@@ -110,101 +103,106 @@ function mostrarAlertaDesconocidos(gas) {
   p.hidden = false;
 }
 
-// Dona "En qué se va": las 4 categorías más grandes y el resto junto en "Otras".
+// Versión 6: dona de fijos contra variables, con porcentaje y monto.
 // Es un dibujo de CSS (conic-gradient), sin librerías, para que cargue al toque.
 function mostrarDona(gas) {
   const dona = $("inicio-dona");
   const ley = $("inicio-dona-leyenda");
-  const filas = gas.error ? [] : gas.data
-    .filter((g) => Number(g.total) > 0)
-    .sort((a, b) => Number(b.total) - Number(a.total));
-  const total = filas.reduce((t, g) => t + Number(g.total), 0);
-  if (!total) {
+  const filas = gas.error ? [] : gas.data;
+  const fijos = filas.reduce((t, g) => t + Number(g.fijos), 0);
+  const variables = filas.reduce((t, g) => t + Number(g.variables), 0);
+  const total = fijos + variables;
+  if (total <= 0) {
     dona.style.background = "";
     dona.setAttribute("aria-label", "Sin gastos");
     ley.innerHTML = "<span>Sin gastos en este ciclo.</span>";
     return;
   }
-  const partes = filas.slice(0, 4).map((g) => ({ nombre: conEmoji(g.categoria), valor: Number(g.total) }));
-  const resto = filas.slice(4).reduce((t, g) => t + Number(g.total), 0);
-  if (resto > 0) partes.push({ nombre: "Otras", valor: resto });
-  let acumulado = 0;
-  const tramos = partes.map((p, n) => {
-    const desde = (acumulado / total) * 100;
-    acumulado += p.valor;
-    return `var(--serie-${n + 1}) ${desde}% ${(acumulado / total) * 100}%`;
-  });
-  dona.style.background = `conic-gradient(${tramos.join(", ")})`;
-  const textos = partes.map((p) => `${p.nombre} ${Math.round((p.valor / total) * 100)} %`);
+  const pf = Math.round((fijos / total) * 100);
+  const corte = (fijos / total) * 100;
+  dona.style.background = `conic-gradient(var(--fijo) 0% ${corte}%, var(--variable) ${corte}% 100%)`;
+  const textos = [`Fijos ${pf} % · ${formatearPesos(fijos)}`, `Variables ${100 - pf} % · ${formatearPesos(variables)}`];
   dona.setAttribute("aria-label", textos.join(", "));
-  ley.innerHTML = partes.map((p, n) =>
-    `<span style="--c:var(--serie-${n + 1})">${escapar(textos[n])}</span>`).join("");
+  ley.innerHTML = `<span style="--c:var(--fijo)">${escapar(textos[0])}</span>` +
+    `<span style="--c:var(--variable)">${escapar(textos[1])}</span>`;
 }
 
-// Las categorías sin presupuesto propio (Extras, Desconocidos…), de mayor a menor
-function mostrarSinPresupuesto(conPresupuesto, gas) {
-  const ul = $("lista-sin-presupuesto");
-  if (gas.error) {
-    ul.innerHTML = '<li class="vacio">No pude leer los gastos.</li>';
-    return;
-  }
-  const filas = gas.data
-    .filter((g) => !conPresupuesto.includes(g.categoria) && Number(g.total) > 0)
-    .sort((a, b) => Number(b.total) - Number(a.total));
-  if (!filas.length) {
-    ul.innerHTML = '<li class="vacio">Sin gastos en este ciclo.</li>';
-    return;
-  }
-  ul.innerHTML = filas.map((g) => {
-    const fijos = Number(g.fijos);
-    return `
-    <li>
-      <div class="fila">
-        <span>${escapar(conEmoji(g.categoria))}</span>
-        <span class="importe">${formatearPesos(Number(g.total))}</span>
-      </div>
-      ${fijos > 0 ? `<div class="detalle"><span>${fijos === Number(g.total) ? "Todo fijo" : `Incluye ${formatearPesos(fijos)} de fijos`}</span></div>` : ""}
-    </li>`;
-  }).join("");
-}
+// ------------------------------------------------------------- reservas
 
-function filaCategoria(c) {
+let reservaElegida = null;
+
+// Una categoría como reserva: cuánto te queda de lo que le asignaste
+function filaReserva(c) {
   const gastado = Number(c.gastado);
   const tienePres = c.presupuesto !== null && c.presupuesto !== undefined;
-  const pct = c.porcentaje === null || c.porcentaje === undefined ? null : Math.round(Number(c.porcentaje) * 100);
-  const clase = c.estado === "Vengo bien" ? "bien" : c.estado === "Me pasé" ? "paso" : "sin-datos";
-  const detalle = tienePres
-    ? `${formatearPesos(gastado)} de ${formatearPesos(Number(c.presupuesto))}`
-    : `${formatearPesos(gastado)} · sin presupuesto`;
+  const queda = tienePres ? Number(c.presupuesto) - gastado : null;
+  const pct = c.porcentaje === null || c.porcentaje === undefined ? null : Math.floor(Number(c.porcentaje) * 100);
+  const clase = c.estado === "Vengo bien" ? "verde" : c.estado === "Me pasé" ? "rojo" : "sin-datos";
+  const linea = !tienePres
+    ? `Gastado ${formatearPesos(gastado)} · sin presupuesto`
+    : queda < -0.5
+      ? `Te pasaste ${formatearPesos(-queda)} (tenías ${formatearPesos(Number(c.presupuesto))})`
+      : `Quedan ${formatearPesos(queda)} de ${formatearPesos(Number(c.presupuesto))}`;
   const barra = pct === null ? "" : `
-      <div class="barra-uso"><div class="${clase === "paso" ? "paso" : ""}" style="width:${Math.min(pct, 100)}%"></div></div>`;
+      <div class="barra-uso"><div class="${clase}" style="width:${Math.min(Math.max(pct, 0), 100)}%"></div></div>`;
   return `
-    <li>
+    <li class="${c.categoria === reservaElegida ? "elegida" : ""}" data-categoria="${escapar(c.categoria)}" role="button" tabindex="0">
       <div class="fila">
         <span>${escapar(conEmoji(c.categoria))}</span>
-        <span class="estado ${clase}">${escapar(c.estado)}</span>
+        <span class="estado ${clase === "verde" ? "bien" : clase === "rojo" ? "paso" : "sin-datos"}">${escapar(c.estado)}</span>
       </div>
       <div class="detalle">
-        <span>${detalle}</span>
+        <span>${linea}</span>
         <span>${pct === null ? "" : pct + " %"}</span>
       </div>${barra}
     </li>`;
 }
 
-function mostrarUltimo(u) {
-  const p = $("ultimo-registro");
-  if (u.error) return (p.textContent = "No pude leerlo.");
-  const m = u.data[0];
-  if (!m) return (p.textContent = "Sin datos todavía.");
-  // "16/09 a las 00:00", en hora de Argentina
-  let cuando = "";
-  if (m.marca_temporal) {
-    const partes = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
-      timeZone: "America/Argentina/Buenos_Aires",
-      day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-    }).formatToParts(new Date(m.marca_temporal)).map((x) => [x.type, x.value]));
-    cuando = `Cargado el ${partes.day}/${partes.month} a las ${partes.hour}:${partes.minute}`;
-  }
-  p.innerHTML = `<strong>${escapar(m.detalle)}</strong> · ${formatearMonto(Number(m.monto), m.divisa)}
-    <small>${cuando}</small>`;
+function elegirReserva(li) {
+  reservaElegida = li.dataset.categoria;
+  document.querySelectorAll("#inicio-reservas li").forEach((x) => x.classList.toggle("elegida", x === li));
+  mostrarGastosReserva();
+  $("bloque-reserva").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("inicio-reservas").addEventListener("click", (e) => {
+  const li = e.target.closest("li[data-categoria]");
+  if (li) elegirReserva(li);
+});
+$("inicio-reservas").addEventListener("keydown", (e) => {
+  const li = e.target.closest("li[data-categoria]");
+  if (li && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); elegirReserva(li); }
+});
+$("boton-cerrar-reserva").addEventListener("click", () => {
+  reservaElegida = null;
+  $("bloque-reserva").hidden = true;
+  document.querySelectorAll("#inicio-reservas li.elegida").forEach((x) => x.classList.remove("elegida"));
+});
+
+// Los gastos variables de la categoría elegida, en el ciclo elegido
+async function mostrarGastosReserva() {
+  const ciclo = cicloInicio, categoria = reservaElegida;
+  $("titulo-reserva").textContent = `Gastos de ${conEmoji(categoria)}`;
+  $("bloque-reserva").hidden = false;
+  const ul = $("lista-reserva");
+  const { data, error } = await db.from("movimientos_por_ciclo")
+    .select("id, detalle, categoria, fecha_inicio, monto, divisa, monto_ars")
+    .eq("ciclo", ciclo).eq("tipo", "Gasto").eq("fijo_variable", "Variable").eq("categoria", categoria)
+    .order("fecha_inicio");
+  if (ciclo !== cicloInicio || categoria !== reservaElegida) return;
+  if (error) { ul.innerHTML = '<li class="vacio">No pude leer los gastos.</li>'; return; }
+  ul.innerHTML = data.length ? data.map(filaGasto).join("") : '<li class="vacio">Sin gastos en este ciclo.</li>';
+}
+
+// Un gasto en una lista: detalle, categoría y fecha; en dólares muestra también los pesos
+function filaGasto(m) {
+  return `
+    <li>
+      <div class="crece">
+        <strong>${escapar(m.detalle)}</strong>
+        <small>${escapar(conEmoji(m.categoria))} · ${fechaCorta(m.fecha_inicio)}</small>
+      </div>
+      <span class="importe">${m.divisa === "USD"
+        ? `${formatearMonto(Number(m.monto), "USD")}<br><small>${formatearPesos(Number(m.monto_ars))}</small>`
+        : formatearPesos(Number(m.monto_ars))}</span>
+    </li>`;
 }

@@ -577,3 +577,68 @@ select.invalido { border-color: var(--error); outline: 2px solid var(--error); }
 #bloque-fijo { gap: 8px; }
 #metodo-opciones label { font-size: 0.9rem; padding: 10px 6px; }
 .segmentado.invalido { outline: 2px solid var(--error); }
+
+/* ===================== Versión 6 ===================== */
+:root {
+  --fijo: var(--marca);
+  /* Ingreso: otro lila, más claro, para distinguirlo de Gasto a simple vista */
+  --ingreso: #dccbff; --ingreso-texto: #3a2470;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ingreso: #5b3f9e; --ingreso-texto: #f1eaff; }
+}
+
+/* Botoncito "i" y su globo de ayuda */
+.info {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 4px; padding: 0;
+  border: 0; border-radius: 50%; cursor: pointer; vertical-align: middle;
+  background: var(--marca-suave); color: var(--marca);
+  font: italic 800 0.78rem/1 Georgia, serif;
+  position: relative;
+}
+.info::after { content: ""; position: absolute; inset: -11px; } /* más fácil de tocar con el dedo */
+.info[aria-expanded="true"] { background: var(--marca); color: var(--marca-texto); }
+.info:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+.globo, .numero .globo {
+  display: block; margin: 4px 0 2px; padding: 8px 10px; border-radius: 12px;
+  background: var(--texto); color: var(--fondo); font-size: 0.82rem; line-height: 1.35; font-weight: 500;
+  box-shadow: 0 8px 20px -10px var(--sombra);
+}
+.dato-cabecera .info { background: var(--cabecera-velo); color: var(--cabecera-texto); }
+.dato-cabecera .globo { font-size: 0.82rem; opacity: 1; max-width: 340px; }
+.dato-cabecera.compacto strong { font-size: clamp(1.5rem, 7.5vw, 1.9rem); }
+
+/* Semanal: lo libre del mes grande, lo semanal más chico */
+.numero.destacado strong { font-size: clamp(1.7rem, 8.5vw, 2.2rem); font-weight: 800; }
+.numero.destacado + .numero.separado strong { font-size: 1.2rem; }
+
+/* Cargar: con Ingreso todo el formulario pasa al otro lila (botones elegidos y Guardar) */
+.modo-ingreso .segmentado input:checked + label,
+.modo-ingreso .boton-principal { background: var(--ingreso); color: var(--ingreso-texto); }
+
+/* Cargar: categoría = buscador + desplegable */
+.combo { position: relative; }
+.combo input { padding-right: 52px; }
+.combo-flecha {
+  position: absolute; top: 4px; right: 4px; bottom: 4px; width: 44px; border: 0; border-radius: 11px; cursor: pointer;
+  background: var(--marca-suave) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237c5cd6' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center;
+  transition: transform 0.2s;
+}
+.combo-flecha[aria-expanded="true"] { transform: rotate(180deg); }
+.combo-flecha:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+.desplegable {
+  display: flex; flex-direction: column; max-height: 260px; overflow-y: auto; margin-top: 6px;
+  border-radius: 14px; background: var(--tarjeta); border: 1px solid var(--borde); padding: 4px;
+  box-shadow: 0 12px 28px -14px var(--sombra);
+}
+.desplegable .opcion {
+  font: inherit; color: var(--texto); background: transparent; border: 0; text-align: left; cursor: pointer;
+  min-height: 44px; padding: 8px 12px; border-radius: 10px;
+}
+.desplegable .opcion:active, .desplegable .opcion:hover { background: var(--campo); }
+.desplegable .opcion.elegida { background: var(--marca-suave); font-weight: 700; }
+.desplegable .vacio { padding: 10px 12px; color: var(--suave); font-size: 0.875rem; }
+
+/* Movimientos cargados: tacho de basura rojo */
+.boton-borrar { color: var(--error); display: grid; place-items: center; }
+.boton-borrar:active { background: var(--rojo-fondo); }

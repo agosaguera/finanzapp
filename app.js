@@ -77,6 +77,7 @@ function mostrar(pantalla) {
   // Versión 5: los desplegables arrancan siempre cerrados
   const p = $("pantalla-" + pantalla);
   if (p) p.querySelectorAll("details").forEach((d) => { d.open = false; });
+  if (pantalla === "carga") cargarDisponible();
   if (pantalla === "ciclo") abrirCiclo();
   if (pantalla === "inicio") abrirInicio();
   if (pantalla === "semanal") abrirSemanal();
@@ -105,10 +106,30 @@ function cerrarMenu() {
   $("cajon").hidden = true;
   $("velo").hidden = true;
 }
-document.querySelectorAll(".hambur, .hambur-abajo").forEach((b) => b.addEventListener("click", abrirMenu));
+document.querySelectorAll(".hambur").forEach((b) => b.addEventListener("click", abrirMenu));
 $("velo").addEventListener("click", cerrarMenu);
 document.querySelector(".cerrar-cajon").addEventListener("click", cerrarMenu);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { cerrarMenu(); cerrarGlobos(); } });
+
+// Versión 6: botoncito "i" que abre un globo con la explicación (en vez del texto gris fijo).
+// El globo es el elemento .globo que está en el mismo bloque que el botón.
+function cerrarGlobos(menos) {
+  document.querySelectorAll(".info[aria-expanded=true]").forEach((b) => {
+    if (b === menos) return;
+    b.setAttribute("aria-expanded", "false");
+    b.closest("span").parentElement.querySelector(".globo").hidden = true;
+  });
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".info");
+  cerrarGlobos(b);
+  if (!b) return;
+  e.stopPropagation();
+  const globo = b.closest("span").parentElement.querySelector(".globo");
+  const abrir = b.getAttribute("aria-expanded") !== "true";
+  b.setAttribute("aria-expanded", String(abrir));
+  globo.hidden = !abrir;
+}, true);
 
 function mensaje(texto, tipo) {
   const p = $("carga-mensaje");
@@ -161,6 +182,8 @@ async function cargarListas() {
   emojis = Object.fromEntries(cats.data.filter((c) => c.emoji).map((c) => [c.nombre, c.emoji]));
   categoriasActivas = cats.data.filter((c) => c.activa);
   dibujarOpcionesCategoria();
+  // Si estaba elegida antes de leer los emojis, se muestra con su emoji
+  if ($("categoria").value) $("categoria-buscar").value = conEmoji($("categoria").value);
   // Fijos: botones con cada método (ninguno elegido de entrada)
   $("metodo-opciones").innerHTML = metodos.data.map((m, i) => `
     <input type="radio" name="metodo" id="metodo-${i}" value="${escapar(m.nombre)}">
@@ -210,37 +233,56 @@ function normalizar(t) {
 function elegirCategoria(nombre) {
   $("categoria").value = nombre || "";
   $("categoria-buscar").value = nombre ? conEmoji(nombre) : "";
-  dibujarOpcionesCategoria();
+  cerrarDesplegable();
 }
 
-function dibujarOpcionesCategoria() {
-  const elegida = $("categoria").value;
-  const texto = $("categoria-buscar").value;
+// Versión 6: la lista de categorías es un desplegable. Se abre con la flechita
+// (muestra todas) o al escribir (muestra las que coinciden), y se cierra al elegir.
+function abrirDesplegable(todas) {
   const cont = $("categoria-opciones");
-  // Con una categoría ya elegida y el texto sin tocar, no hace falta mostrar opciones
-  if (elegida && texto === conEmoji(elegida)) { cont.innerHTML = ""; return; }
-  const q = normalizar(texto);
+  const q = todas ? "" : normalizar($("categoria-buscar").value);
+  const elegida = $("categoria").value;
   const filtradas = categoriasActivas.filter((c) => !q || normalizar(c.nombre).includes(q));
   cont.innerHTML = filtradas.length
-    ? filtradas.map((c) => `<button type="button" class="chip" role="option" data-nombre="${escapar(c.nombre)}">${escapar(conEmoji(c.nombre))}</button>`).join("")
-    : '<span class="vacio">No hay ninguna con ese nombre. Podés crearla en Ciclo → Categorías.</span>';
+    ? filtradas.map((c) => `<button type="button" class="opcion${c.nombre === elegida ? " elegida" : ""}" role="option" aria-selected="${c.nombre === elegida}" data-nombre="${escapar(c.nombre)}">${escapar(conEmoji(c.nombre))}</button>`).join("")
+    : '<span class="vacio">No hay ninguna con ese nombre. Podés crearla en Presupuesto → Categorías.</span>';
+  cont.hidden = false;
+  document.querySelectorAll("[aria-controls=categoria-opciones]").forEach((x) => x.setAttribute("aria-expanded", "true"));
+}
+function cerrarDesplegable() {
+  $("categoria-opciones").hidden = true;
+  document.querySelectorAll("[aria-controls=categoria-opciones]").forEach((x) => x.setAttribute("aria-expanded", "false"));
+}
+// Compatibilidad: otras pantallas llaman a esta función al cargar las categorías
+function dibujarOpcionesCategoria() {
+  if (!$("categoria-opciones").hidden) abrirDesplegable(false);
 }
 
 $("categoria-buscar").addEventListener("input", () => {
   $("categoria").value = ""; // escribir de nuevo borra la elección
-  dibujarOpcionesCategoria();
+  abrirDesplegable(false);
 });
 $("categoria-buscar").addEventListener("focus", () => $("categoria-buscar").select());
 $("categoria-buscar").addEventListener("keydown", (e) => {
   // Enter elige la primera opción de la lista
   if (e.key !== "Enter") return;
   e.preventDefault();
-  const primera = $("categoria-opciones").querySelector(".chip");
-  if (primera) elegirCategoria(primera.dataset.nombre);
+  const primera = $("categoria-opciones").querySelector(".opcion");
+  if (!$("categoria-opciones").hidden && primera) elegirCategoria(primera.dataset.nombre);
+});
+$("categoria-desplegar").addEventListener("click", () => {
+  if ($("categoria-opciones").hidden) abrirDesplegable(true);
+  else cerrarDesplegable();
 });
 $("categoria-opciones").addEventListener("click", (e) => {
-  const chip = e.target.closest(".chip");
-  if (chip) elegirCategoria(chip.dataset.nombre);
+  const op = e.target.closest(".opcion");
+  if (op) elegirCategoria(op.dataset.nombre);
+});
+// Tocar afuera cierra la lista (y si quedó texto a medio escribir sin elegir, se borra)
+document.addEventListener("click", (e) => {
+  if ($("categoria-opciones").hidden || e.target.closest(".campo-categoria")) return;
+  cerrarDesplegable();
+  if (!$("categoria").value) $("categoria-buscar").value = "";
 });
 
 function escapar(t) {
@@ -299,10 +341,17 @@ function actualizarBloqueFijo() {
   const cuotas = enCuotas();
   $("bloque-cuotas").hidden = !cuotas;
   $("etiqueta-fecha").firstChild.textContent = cuotas ? "Primera cuota" : "Fecha";
+  actualizarColorTipo();
   actualizarVistaCuotas();
 }
 document.querySelectorAll('input[name="fijo-variable"], input[name="modalidad"], input[name="tipo"]')
   .forEach((r) => r.addEventListener("change", actualizarBloqueFijo));
+
+// Versión 6: Ingreso usa otro lila (más claro) para distinguirlo de Gasto a simple vista
+function actualizarColorTipo() {
+  $("form-carga").classList.toggle("modo-ingreso", valorDe("tipo") === "Ingreso");
+}
+document.querySelectorAll('input[name="tipo"]').forEach((r) => r.addEventListener("change", actualizarColorTipo));
 
 function cantidadCuotas() {
   const n = Number(String($("cant-cuotas").value).trim());
@@ -413,12 +462,29 @@ $("form-carga").addEventListener("submit", async (e) => {
   actualizarVistaMonto();
   actualizarVistaCuotas();
   cargarUltimos();
+  cargarDisponible();
   $("monto").focus();
 });
+
+// ------------------------------------------------------------- disponible
+
+// Versión 6: el Disponible del ciclo en curso (el mismo número que en Inicio)
+async function cargarDisponible() {
+  const { data, error } = await db.from("resumen_ciclo")
+    .select("me_queda, en_curso, fecha_inicio")
+    .order("fecha_inicio", { ascending: false });
+  const el = $("carga-disponible");
+  if (error || !data.length) { el.textContent = "Sin datos"; el.className = "sin-datos"; return; }
+  const x = data.find((r) => r.en_curso) || data[0];
+  ponerNumero("carga-disponible", x.me_queda, "Sin datos");
+}
 
 // ------------------------------------------------------------- últimos
 
 let cuantosUltimos = 10;
+
+// Versión 6: tacho de basura (rojo por CSS) en vez de la cruz
+const TACHO = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 
 // Encabezado de cada día: "Hoy", "Ayer" o "jueves 3/12" (con año si no es este)
 function tituloDia(iso) {
@@ -428,6 +494,15 @@ function tituloDia(iso) {
   const dia = d.toLocaleDateString("es-AR", { weekday: "long" });
   const [a, m, dd] = iso.split("-");
   return `${dia.charAt(0).toUpperCase() + dia.slice(1)} ${Number(dd)}/${Number(m)}${a === hoy().slice(0, 4) ? "" : "/" + a}`;
+}
+
+// Versión 6: "Cargados hoy", "Cargados el jueves 3/12", "Gastos de ayer", "Gastos del jueves 3/12"
+function tituloGrupo(iso, porFecha) {
+  const t = tituloDia(iso);
+  const relativo = t === "Hoy" || t === "Ayer";
+  const dia = relativo ? t.toLowerCase() : t.charAt(0).toLowerCase() + t.slice(1);
+  if (porFecha) return relativo ? `Gastos de ${dia}` : `Gastos del ${dia}`;
+  return relativo ? `Cargados ${dia}` : `Cargados el ${dia}`;
 }
 
 // Día en que lo cargaste, en hora argentina
@@ -454,6 +529,9 @@ async function cargarUltimos() {
   $("boton-ver-mas").hidden = data.length < cuantosUltimos;
   // Versión 5: primero la fecha y debajo todo lo de ese día
   const porFecha = valorDe("orden-ultimos") === "fecha";
+  $("ayuda-orden").textContent = porFecha
+    ? "Agrupados por el día del gasto. Tocá uno para editarlo."
+    : "Agrupados por el día en que los cargaste. Tocá uno para editarlo.";
   const dias = [];
   data.forEach((m) => {
     const dia = porFecha ? m.fecha_inicio : diaDeCarga(m.marca_temporal);
@@ -462,16 +540,16 @@ async function cargarUltimos() {
   });
   ul.innerHTML = dias.map(({ dia, items }) => `
     <li class="dia">
-      <span>${porFecha ? "" : "Cargados: "}${tituloDia(dia)}</span>
+      <span>${tituloGrupo(dia, porFecha)}</span>
       <small>${items.length} movimiento${items.length === 1 ? "" : "s"}</small>
     </li>` + items.map((m) => `
     <li class="${m.id === editandoId ? "elegida" : ""}">
       <div class="crece editable" data-id="${m.id}" role="button" tabindex="0">
         <strong>${escapar(m.detalle)}</strong>
-        <small>${escapar(conEmoji(m.categoria))}${porFecha ? "" : " · " + fechaLarga(m.fecha_inicio)}</small>
+        <small>${escapar(conEmoji(m.categoria))}${porFecha ? "" : " · gasto del " + (m.fecha_inicio.slice(0, 4) === hoy().slice(0, 4) ? fechaCorta(m.fecha_inicio) : fechaLarga(m.fecha_inicio))}</small>
       </div>
       <span class="importe">${formatearMonto(Number(m.monto), m.divisa)}</span>
-      <button type="button" class="boton-borrar" data-id="${m.id}" aria-label="Borrar ${escapar(m.detalle)}">✕</button>
+      <button type="button" class="boton-borrar" data-id="${m.id}" aria-label="Borrar ${escapar(m.detalle)}">${TACHO}</button>
     </li>`).join("")).join("");
 }
 
@@ -542,7 +620,7 @@ async function editarMovimiento(id) {
   $("boton-guardar").textContent = "Guardar cambios";
   $("boton-cancelar-edicion").hidden = false;
   $("aviso-edicion").textContent = m.fijo_variable === "Fijo"
-    ? `Editando: ${m.detalle}. Ojo: cambiar el monto acá cambia todos los meses. Para un aumento desde ahora, usá Ciclo → Tus fijos.` +
+    ? `Editando: ${m.detalle}. Ojo: cambiar el monto acá cambia todos los meses. Para un aumento desde ahora, usá Presupuesto → Tus fijos.` +
       (cuota ? " El monto es por cuota." : "")
     : `Editando: ${m.detalle}`;
   $("aviso-edicion").hidden = false;
