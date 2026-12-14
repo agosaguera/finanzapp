@@ -196,7 +196,7 @@ input:focus, select:focus { outline: 2px solid var(--marca); outline-offset: 1px
 .boton-borrar:active { background: var(--campo); color: var(--error); }
 
 /* lugar para que el menú no tape el final de cada pantalla */
-#pantalla-carga, #pantalla-ciclo, #pantalla-inicio, #pantalla-semanal, #pantalla-cuotas, #pantalla-analisis { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+#pantalla-carga, #pantalla-ciclo, #pantalla-inicio, #pantalla-semanal, #pantalla-cuotas, #pantalla-analisis, #pantalla-analista { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
 
 /* Pantalla de ciclo */
 .ayuda { margin: -8px 0 0; font-size: 0.875rem; color: var(--suave); }
@@ -734,3 +734,29 @@ select.invalido { border-color: var(--error); outline: 2px solid var(--error); }
 .ciclo-actual span { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
 .ciclo-actual strong { font-size: 1.6rem; font-weight: 800; line-height: 1.15; }
 .ciclo-actual small { font-size: 0.95rem; font-weight: 600; }
+
+/* Versión 6, paso 4: analista */
+.alertas li.alerta-fila { align-items: flex-start; gap: 10px; padding: 10px; margin: 6px 0; border: 0; border-radius: 14px; }
+.alertas li.alerta-fila:first-child { margin-top: 0; }
+.alertas .icono { font-size: 1.15rem; line-height: 1.3; }
+.alertas strong { white-space: normal; font-weight: 700; }
+.alertas small { display: block; margin-top: 2px; line-height: 1.35; }
+.alerta-fila.rojo { background: var(--rojo-fondo); }
+.alerta-fila.rojo strong { color: var(--rojo-tinta); }
+.alerta-fila.amarillo { background: var(--amarillo-fondo); }
+.alerta-fila.amarillo strong { color: var(--amarillo-tinta); }
+.alerta-fila.verde { background: var(--verde-fondo); }
+.alerta-fila.verde strong { color: var(--verde-tinta); }
+.alerta-fila.nota { background: var(--campo); }
+.alerta-fila small { color: var(--texto); opacity: 0.85; }
+#form-meta label small { color: var(--suave); font-weight: 400; }
+.meta-resultado { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--marca-suave); }
+.meta-resultado p { margin: 0; line-height: 1.4; }
+.meta-resultado p.meta-verde b { color: var(--verde-tinta); }
+.meta-resultado p.meta-amarillo b { color: var(--amarillo-tinta); }
+.meta-resultado p.meta-rojo b { color: var(--rojo-tinta); }
+input[type="month"] { border-radius: 14px; }
+input[type="month"] {
+  font: inherit; font-size: 16px; color: var(--texto); background: var(--campo); border: 1px solid var(--borde);
+  padding: 12px; min-height: 48px; width: 100%;
+}

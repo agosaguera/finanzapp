@@ -70,6 +70,7 @@ function mostrar(pantalla) {
   $("pantalla-semanal").hidden = pantalla !== "semanal";
   $("pantalla-cuotas").hidden = pantalla !== "cuotas";
   $("pantalla-analisis").hidden = pantalla !== "analisis";
+  $("pantalla-analista").hidden = pantalla !== "analista";
   $("menu").hidden = pantalla === "login";
   cerrarMenu();
   document.querySelectorAll("#menu [data-pantalla]").forEach((b) => b.classList.toggle("activo", b.dataset.pantalla === pantalla));
@@ -83,6 +84,7 @@ function mostrar(pantalla) {
   if (pantalla === "semanal") abrirSemanal();
   if (pantalla === "cuotas") abrirCuotas();
   if (pantalla === "analisis") abrirAnalisis();
+  if (pantalla === "analista") abrirAnalista();
 }
 
 // Cualquier botón con data-pantalla lleva a esa pantalla (menú, atajos, tarjeta de la dona)
