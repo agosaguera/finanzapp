@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
   <!-- El ?v= obliga al celu a bajar la versión nueva: subilo en cada cambio -->
-  <link rel="stylesheet" href="estilos.css?v=6.1">
+  <link rel="stylesheet" href="estilos.css?v=6.3">
 </head>
 <body>
 
@@ -187,7 +187,9 @@
         <div class="numero">
           <span>Gastado <button type="button" class="info" aria-label="Qué es Gastado" aria-expanded="false">i</button></span>
           <span class="globo" hidden>Lo que ya gastaste en el ciclo más tus fijos del ciclo (cuotas y lo que se repite), aunque todavía no se hayan debitado.</span>
-          <strong id="n-gastado">…</strong>
+          <button type="button" class="numero-boton" id="boton-gastado" aria-controls="bloque-gastado" aria-expanded="false">
+            <strong id="n-gastado">…</strong><span class="ver" aria-hidden="true">Ver ›</span>
+          </button>
         </div>
       </div>
       <div class="numeros secundarios separado">
@@ -204,6 +206,23 @@
       </div>
     </section>
 
+    <!-- Versión 6, paso 2: el detalle de lo gastado, al tocar el número -->
+    <section class="tarjeta" id="bloque-gastado" hidden>
+      <div class="barra">
+        <h2>Lo gastado</h2>
+        <button type="button" class="boton-chico" id="boton-cerrar-gastado">Cerrar</button>
+      </div>
+      <div class="segmentado chico" role="radiogroup" aria-label="Ordenar lo gastado">
+        <input type="radio" name="orden-gastado" id="og-tipo" value="tipo" checked>
+        <label for="og-tipo">Por tipo</label>
+        <input type="radio" name="orden-gastado" id="og-fecha" value="fecha">
+        <label for="og-fecha">Por fecha</label>
+        <input type="radio" name="orden-gastado" id="og-monto" value="monto">
+        <label for="og-monto">Por monto</label>
+      </div>
+      <ul id="lista-gastado" class="lista"></ul>
+    </section>
+
     <p id="alerta-desconocidos" class="alerta" role="status" hidden></p>
 
     <!-- Versión 6: la dona muestra fijos contra variables -->
@@ -216,14 +235,12 @@
       </span>
     </button>
 
-    <!-- Versión 6: las reservas se mudaron de Semanal a Inicio -->
-    <details class="tarjeta acordeon">
-      <summary><h2>Reservas por categoría</h2></summary>
-      <div class="contenido">
-        <p class="ayuda ayuda-lista">Lo que te queda de cada una. Tocá una para ver sus gastos.</p>
-        <ul id="inicio-reservas" class="lista semanas"></ul>
-      </div>
-    </details>
+    <!-- Versión 6: gasto por categoría (antes "Reservas por categoría", en Semanal), siempre abierto -->
+    <section class="tarjeta">
+      <h2>Gasto por categoría</h2>
+      <p class="ayuda ayuda-lista">Gastos variables del ciclo. Primero las categorías con presupuesto. Tocá una para ver sus gastos.</p>
+      <ul id="inicio-reservas" class="lista semanas reservas"></ul>
+    </section>
 
     <section class="tarjeta" id="bloque-reserva" hidden>
       <div class="barra">
@@ -246,42 +263,43 @@
 
     <p id="analisis-mensaje" class="mensaje error" hidden></p>
 
+    <!-- Versión 6, paso 2: el Dashboard son donas que se tocan -->
     <section class="tarjeta sobre-cabecera">
       <h2>Fijos y variables</h2>
-      <div class="numero">
-        <span>Total gastado</span>
-        <strong id="n-total-gastado">…</strong>
+      <div class="grafico-dona">
+        <div id="dona-fv" class="dona-svg"></div>
+        <ul id="leyenda-fv" class="leyenda-lista"></ul>
       </div>
-      <div id="proporcion" class="proporcion" role="img"></div>
-      <div id="proporcion-leyenda" class="leyenda"></div>
     </section>
 
-    <details class="tarjeta acordeon" data-recordar="fijos-por-categoria">
-      <summary><h2>Fijos por categoría</h2></summary>
-      <div class="contenido">      <ul id="barras-fijos" class="lista barras"></ul>
+    <section class="tarjeta">
+      <h2>Fijos por categoría</h2>
+      <p class="ayuda ayuda-lista">Tocá una categoría para ver sus fijos.</p>
+      <div class="grafico-dona">
+        <div id="dona-fijos" class="dona-svg"></div>
+        <ul id="leyenda-fijos" class="leyenda-lista tocable"></ul>
       </div>
-    </details>
-
-    <details class="tarjeta acordeon" data-recordar="variables-por-categoria">
-      <summary><h2>Variables por categoría</h2></summary>
-      <div class="contenido">      <ul id="barras-variables" class="lista barras"></ul>
-      </div>
-    </details>
-
-    <details class="tarjeta acordeon" data-recordar="total-por-categoria">
-      <summary><h2>Total por categoría</h2></summary>
-      <div class="contenido">      <ul id="barras-total" class="lista barras"></ul>
-      </div>
-    </details>
-
-    <section class="tarjeta" id="bloque-detalle">
-      <div class="barra">
-        <h2 id="titulo-detalle">Todos los gastos</h2>
-        <button type="button" class="boton-chico" id="boton-quitar-filtro" hidden>Ver todos</button>
-      </div>
-      <p class="ayuda">Tocá una barra para ver solo esos gastos.</p>
-      <ul id="lista-detalle" class="lista"></ul>
+      <div id="detalle-fijos" class="detalle-dona" hidden></div>
     </section>
+
+    <section class="tarjeta">
+      <h2>Variables por categoría</h2>
+      <p class="ayuda ayuda-lista">Tocá una categoría para ver sus gastos.</p>
+      <div class="grafico-dona">
+        <div id="dona-variables" class="dona-svg"></div>
+        <ul id="leyenda-variables" class="leyenda-lista tocable"></ul>
+      </div>
+      <div id="detalle-variables" class="detalle-dona" hidden></div>
+    </section>
+
+    <details class="tarjeta acordeon">
+      <summary><h2>Todas las categorías</h2></summary>
+      <div class="contenido">
+        <p class="ayuda ayuda-lista">Fijos y variables juntos. El % es sobre tus ingresos del ciclo. Tocá una para ver sus gastos.</p>
+        <ul id="lista-todas" class="lista categorias tocable"></ul>
+        <div id="detalle-todas" class="detalle-dona" hidden></div>
+      </div>
+    </details>
   </main>
 
   <!-- Pantalla semanal: el pozo de cada semana -->
@@ -333,35 +351,41 @@
     <p id="cuotas-mensaje" class="mensaje error" hidden></p>
 
     <section class="tarjeta sobre-cabecera">
-      <div class="numeros">
-        <div class="numero">
-          <span>Total comprometido</span>
-          <strong id="n-comprometido">…</strong>
-        </div>
+      <div class="numero destacado">
+        <span>Total comprometido <button type="button" class="info" aria-label="Qué es Total comprometido" aria-expanded="false">i</button></span>
+        <span class="globo" hidden>Todo lo que te falta pagar de tus cuotas, desde este mes hasta la última.</span>
+        <button type="button" class="numero-boton" id="boton-comprometido" aria-controls="bloque-tus-cuotas" aria-expanded="false">
+          <strong id="n-comprometido">…</strong><span class="ver" aria-hidden="true">Ver ›</span>
+        </button>
+      </div>
+      <div class="numeros separado">
         <div class="numero">
           <span>Cuotas de este mes</span>
           <strong id="n-cuota-mes">…</strong>
         </div>
+        <div class="numero">
+          <span>Margen para cuotas nuevas <button type="button" class="info" aria-label="Qué es el margen" aria-expanded="false">i</button></span>
+          <span class="globo" hidden id="margen-ayuda"></span>
+          <strong id="n-margen">…</strong>
+          <span id="margen-semaforo" class="semaforo"></span>
+        </div>
       </div>
-      <div class="numero grande">
-        <span>Margen para cuotas nuevas</span>
-        <strong id="n-margen">…</strong>
-        <span id="margen-semaforo" class="semaforo"></span>
-      </div>
-      <p id="margen-ayuda" class="ayuda"></p>
     </section>
 
-    <details class="tarjeta acordeon" data-recordar="tus-cuotas">
-      <summary><h2>Tus cuotas</h2></summary>
-      <div class="contenido">      <ul id="lista-cuotas" class="lista cuotas"></ul>
+    <section class="tarjeta" id="bloque-tus-cuotas" hidden>
+      <div class="barra">
+        <h2>Tus cuotas</h2>
+        <button type="button" class="boton-chico" id="boton-cerrar-cuotas">Cerrar</button>
       </div>
-    </details>
+      <ul id="lista-cuotas" class="lista cuotas"></ul>
+    </section>
 
-    <details class="tarjeta acordeon" data-recordar="cuanto-pagas-por-mes">
-      <summary><h2>Cuánto pagás por mes</h2></summary>
-      <div class="contenido">      <ul id="lista-proyeccion" class="lista proyeccion"></ul>
-      </div>
-    </details>
+    <section class="tarjeta">
+      <h2>Gasto mensual en cuotas</h2>
+      <p class="ayuda ayuda-lista">Tocá un mes para ver qué cuotas pagás.</p>
+      <div id="columnas-cuotas" class="columnas" role="group" aria-label="Gasto mensual en cuotas"></div>
+      <div id="detalle-mes" class="detalle-dona" hidden></div>
+    </section>
   </main>
 
   <!-- Pantalla de ciclo: cargar el ciclo nuevo cuando cobrás, o corregir uno -->
@@ -559,15 +583,16 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=6.1"></script>
-  <script src="montos.js?v=6.1"></script>
-  <script src="app.js?v=6.1"></script>
-  <script src="ciclo.js?v=6.1"></script>
-  <script src="fijos.js?v=6.1"></script>
-  <script src="categorias.js?v=6.1"></script>
-  <script src="inicio.js?v=6.1"></script>
-  <script src="semanal.js?v=6.1"></script>
-  <script src="cuotas.js?v=6.1"></script>
-  <script src="analisis.js?v=6.1"></script>
+  <script src="config.js?v=6.3"></script>
+  <script src="montos.js?v=6.3"></script>
+  <script src="app.js?v=6.3"></script>
+  <script src="ciclo.js?v=6.3"></script>
+  <script src="fijos.js?v=6.3"></script>
+  <script src="categorias.js?v=6.3"></script>
+  <script src="inicio.js?v=6.3"></script>
+  <script src="semanal.js?v=6.3"></script>
+  <script src="cuotas.js?v=6.3"></script>
+  <script src="dona.js?v=6.3"></script>
+  <script src="analisis.js?v=6.3"></script>
 </body>
 </html>
