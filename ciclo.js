@@ -16,6 +16,7 @@ let nombreTocado = false; // si escribiste el nombre a mano, no lo piso
 let cicloEnForm = null;   // NUEVO, el nombre del ciclo que corregís, o null (cerrado)
 let movsReparto = [];     // fijos e ingresos, para calcular lo disponible
 let cambiosReparto = [];  // cambios de monto de esos fijos
+let ultimoSueldo = null;  // versión 8: el último ingreso "Sueldo…", para precargar el del ciclo nuevo
 
 function fechaCorta(iso) {
   if (!iso) return "";
@@ -69,6 +70,9 @@ async function abrirCiclo() {
   presupuestos = pres.data;
   movsReparto = movs.error ? [] : movs.data;
   cambiosReparto = camb.error ? [] : camb.data;
+  ultimoSueldo = movsReparto
+    .filter((m) => m.tipo === "Ingreso" && /^\s*sueldo/i.test(m.detalle))
+    .sort((a, b) => (a.fecha_inicio < b.fecha_inicio ? 1 : -1))[0] || null;
 
   const actual = ciclos.find((x) => x.en_curso);
   // Versión 6: "Ciclo en curso · Diciembre 2026" y "Desde el 05/12/2026 hasta: pendiente"
@@ -136,6 +140,8 @@ $("lista-ciclos").addEventListener("keydown", (e) => {
 function prepararFormulario() {
   const esNuevo = cicloEnForm === NUEVO;
   $("bloque-ciclo-nuevo").hidden = !esNuevo;
+  $("bloque-sueldo").hidden = !esNuevo;
+  if (esNuevo) prepararSueldo();
   $("boton-guardar-ciclo").textContent = esNuevo ? "Guardar ciclo nuevo" : "Guardar cambios";
 
   let origen;   // de qué ciclo salen los montos que se muestran
@@ -167,6 +173,35 @@ function prepararFormulario() {
   }).join("");
   actualizarTotal();
 }
+
+// ---------------------------------------------------------- sueldo (versión 8)
+// Al guardar el ciclo nuevo se carga el sueldo como ingreso, sin otro paso.
+// Se precarga con el último sueldo que cargaste (en su divisa, normalmente USD).
+
+function divisaSueldo() {
+  return ultimoSueldo ? ultimoSueldo.divisa : "USD";
+}
+
+function prepararSueldo() {
+  const usd = divisaSueldo() === "USD";
+  $("ciclo-sueldo").closest("label").firstChild.textContent = usd ? "Monto en dólares" : "Monto en pesos";
+  $("ciclo-sueldo").value = ultimoSueldo ? formatearNumero(Number(ultimoSueldo.monto)) : "";
+  $("ciclo-sueldo-ayuda").textContent = ultimoSueldo
+    ? `Precargado con tu último sueldo (${formatearMonto(Number(ultimoSueldo.monto), ultimoSueldo.divisa)}). Si este mes cobrás distinto, cambialo. Se carga como ingreso al guardar el ciclo. Si lo dejás vacío, no se carga.`
+    : "Se carga como ingreso al guardar el ciclo. Si lo dejás vacío, no se carga.";
+}
+
+// "Sueldo Diciembre 2026"
+function detalleSueldo(fecha) {
+  return nombreSugerido(fecha).replace(/^Ciclo\s+/, "Sueldo ");
+}
+
+// Si ya cargaste a mano un sueldo con fecha del ciclo nuevo, no se duplica
+function sueldoYaCargado(fecha) {
+  return movsReparto.some((m) => m.tipo === "Ingreso" && /^\s*sueldo/i.test(m.detalle) && m.fecha_inicio >= fecha);
+}
+
+$("ciclo-sueldo").addEventListener("input", () => actualizarTotal());
 
 // ---------------------------------------------------------- cuánto hay para repartir
 // Hace la misma cuenta que la vista resumen_ciclo, pero acá en el celu,
@@ -219,6 +254,12 @@ function actualizarReparto(totalPresupuesto) {
   const avisos = [];
   let ingresos = r.ingresos;
   $("reparto-ingresos-etiqueta").textContent = "Ingresos del ciclo";
+  // Versión 8: el sueldo que vas a cargar con el ciclo nuevo ya cuenta
+  const sueldo = cicloEnForm === NUEVO ? leerMonto($("ciclo-sueldo").value) : null;
+  if (sueldo && !sueldoYaCargado(p.inicio)) {
+    ingresos += divisaSueldo() === "USD" ? sueldo * (cotizacion || 0) : sueldo;
+    $("reparto-ingresos-etiqueta").textContent = "Ingresos (con tu sueldo)";
+  }
   // Ciclo nuevo sin el sueldo cargado: se estima con lo que entró el ciclo anterior
   if (cicloEnForm === NUEVO && ingresos === 0 && ciclos[0]) {
     const ant = ciclos[0];
@@ -299,6 +340,9 @@ $("form-ciclo").addEventListener("submit", async (e) => {
       return mensajeCiclo(`Ya existe un ciclo llamado "${nombre}". Tocalo en el historial para corregirlo.`, "error");
   }
   if (cotizacion === null) return mensajeCiclo("Falta la cotización o no se entiende.", "error");
+  const textoSueldo = esNuevo ? $("ciclo-sueldo").value.trim() : "";
+  const sueldo = textoSueldo ? leerMonto(textoSueldo) : null;
+  if (textoSueldo && sueldo === null) return mensajeCiclo("No entiendo el monto del sueldo.", "error");
 
   const filas = [];
   const vacias = [];
@@ -327,9 +371,27 @@ $("form-ciclo").addEventListener("submit", async (e) => {
       if (r3.error) return mensajeCiclo("No pude borrar los presupuestos vacíos: " + r3.error.message, "error");
     }
 
+    // 3. Versión 8: el sueldo, como ingreso del día que cobraste
+    let extra = "";
+    if (esNuevo && sueldo) {
+      if (sueldoYaCargado(fecha)) {
+        extra = " El sueldo ya estaba cargado, así que no lo dupliqué.";
+      } else {
+        const r4 = await db.from("movimientos").insert({
+          tipo: "Ingreso", monto: sueldo, divisa: divisaSueldo(), detalle: detalleSueldo(fecha),
+          categoria: ultimoSueldo ? ultimoSueldo.categoria : "Ingreso", fijo_variable: "Variable",
+          modalidad: null, metodo_pago: null, fecha_inicio: fecha, fecha_fin: fecha, esencial: true,
+        });
+        extra = r4.error
+          ? ` Ojo: el sueldo no se cargó (${r4.error.message}). Cargalo a mano con el +.`
+          : ` Cargué tu sueldo (${formatearMonto(sueldo, divisaSueldo())}).`;
+      }
+      if (!extra.startsWith(" Ojo")) extra += " Tus fijos ya están en Fijos del mes para marcarlos.";
+    }
+
     cicloEnForm = null;  // listo: se cierra el formulario
     await abrirCiclo();
-    mensajeCiclo(esNuevo ? `Listo: ${nombre} empezó el ${fechaCorta(fecha)}.` : `Listo: ${nombre} actualizado.`, "ok");
+    mensajeCiclo(esNuevo ? `Listo: ${nombre} empezó el ${fechaCorta(fecha)}.${extra}` : `Listo: ${nombre} actualizado.`, "ok");
   } finally {
     $("boton-guardar-ciclo").disabled = false;
   }

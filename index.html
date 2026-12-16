@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
   <!-- El ?v= obliga al celu a bajar la versión nueva: subilo en cada cambio -->
-  <link rel="stylesheet" href="estilos.css?v=7.1">
+  <link rel="stylesheet" href="estilos.css?v=8.0">
 </head>
 <body>
 
@@ -170,9 +170,15 @@
       </label>
       <div class="dato-cabecera">
         <span>Disponible <button type="button" class="info" aria-label="Qué es Disponible" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Tus ingresos menos todo lo gastado hasta ahora. Los fijos del ciclo cuentan completos desde el primer día, porque esa plata ya está comprometida.</span>
+        <span class="globo" hidden>Lo que te queda después de pagar todo: lo que hay en la cuenta menos los fijos que todavía no pagaste (atrasados incluidos).</span>
         <strong id="n-me-queda">…</strong>
         <small id="inicio-fechas"></small>
+      </div>
+      <!-- Versión 8: lo que debería haber en el banco -->
+      <div class="dato-cabecera dato-chico" id="dato-en-la-cuenta" hidden>
+        <span>En la cuenta <button type="button" class="info" aria-label="Qué es En la cuenta" aria-expanded="false">i</button></span>
+        <span class="globo" hidden>Ingresos menos los fijos que ya marcaste como pagados y los variables. Tiene que coincidir con tu banco: si no coincide, te falta cargar algo o marcar un fijo.</span>
+        <strong id="n-en-la-cuenta">…</strong>
       </div>
     </header>
 
@@ -205,6 +211,25 @@
         </div>
       </div>
     </section>
+
+    <!-- Versión 8: fijos que faltan pagar y de dónde sale el Disponible -->
+    <button type="button" class="tarjeta aviso-pendientes" id="aviso-pendientes" data-pantalla="pagos" hidden>
+      <span class="crece"><b id="pendientes-titulo">Te faltan pagar fijos</b><small id="pendientes-bajada"></small></span>
+      <span class="flecha" aria-hidden="true">Ver ›</span>
+    </button>
+    <details class="tarjeta acordeon" id="bloque-de-donde" hidden>
+      <summary><h2>De dónde sale el Disponible</h2></summary>
+      <div class="contenido">
+        <div class="cuenta">
+          <div class="fila"><span>Ingresos</span><strong id="dd-ingresos">…</strong></div>
+          <div class="fila"><span>− Fijos ya pagados</span><strong id="dd-pagados">…</strong></div>
+          <div class="fila"><span>− Variables gastados</span><strong id="dd-variables">…</strong></div>
+          <div class="fila total"><span>= En la cuenta</span><strong id="dd-cuenta">…</strong></div>
+          <div class="fila falta"><span>− Fijos que faltan pagar</span><strong id="dd-pendientes">…</strong></div>
+          <div class="fila total marca"><span>= Disponible</span><strong id="dd-disponible">…</strong></div>
+        </div>
+      </div>
+    </details>
 
     <!-- Versión 6, paso 2: el detalle de lo gastado, al tocar el número -->
     <section class="tarjeta" id="bloque-gastado" hidden>
@@ -453,6 +478,22 @@
     </section>
   </main>
 
+  <!-- Versión 8: Fijos del mes. Se marcan como pagados (ya no se descuentan solos) -->
+  <main id="pantalla-pagos" class="pantalla" hidden>
+    <header class="cabecera">
+      <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
+      <h1>Fijos del mes</h1>
+      <div class="dato-cabecera">
+        <span>Te falta pagar</span>
+        <strong id="n-falta-pagar">…</strong>
+        <small id="pagos-bajada"></small>
+        <div class="barra-pagos" aria-hidden="true"><i id="barra-pagado"></i></div>
+      </div>
+    </header>
+    <p id="pagos-mensaje" class="mensaje" aria-live="polite" hidden></p>
+    <div id="pagos-contenido"></div>
+  </main>
+
   <!-- Pantalla de ciclo: cargar el ciclo nuevo cuando cobrás, o corregir uno -->
   <main id="pantalla-ciclo" class="pantalla" hidden>
     <header class="cabecera">
@@ -472,6 +513,14 @@
       <span class="flecha" aria-hidden="true">›</span>
     </button>
     <p id="ciclo-aviso" class="mensaje ok" aria-live="polite" hidden></p>
+    <button type="button" class="tarjeta boton-nuevo-ciclo" data-pantalla="pagos">
+      <span class="mas" aria-hidden="true">✓</span>
+      <span class="crece">
+        <b>Fijos del mes</b>
+        <small>Marcá lo que ya pagaste.</small>
+      </span>
+      <span class="flecha" aria-hidden="true">›</span>
+    </button>
 
     <form id="form-ciclo" class="tarjeta" novalidate hidden>
       <div class="barra">
@@ -493,6 +542,15 @@
       <label>Cotización del dólar (Takenos)
         <input type="text" id="ciclo-cotizacion" inputmode="decimal" autocomplete="off" placeholder="Ej: 1.570">
       </label>
+
+      <!-- Versión 8: el sueldo se carga solo al guardar el ciclo nuevo -->
+      <fieldset id="bloque-sueldo" class="bloque-sueldo">
+        <legend>Sueldo <span class="pastilla">se carga solo</span></legend>
+        <label>Monto en dólares
+          <input type="text" id="ciclo-sueldo" inputmode="decimal" autocomplete="off" placeholder="Ej: 1.997,20">
+        </label>
+        <p id="ciclo-sueldo-ayuda" class="ayuda ayuda-lista"></p>
+      </fieldset>
 
       <!-- Versión 5: cuánto hay para repartir antes de armar el presupuesto -->
       <section class="reparto" aria-label="Plata para repartir">
@@ -669,6 +727,7 @@
       <button type="button" data-pantalla="carga"><i aria-hidden="true">➕</i>Cargar</button>
       <button type="button" data-pantalla="inicio"><i aria-hidden="true">🏠</i>Inicio</button>
       <button type="button" data-pantalla="semanal"><i aria-hidden="true">🗓️</i>Semanal</button>
+      <button type="button" data-pantalla="pagos"><i aria-hidden="true">✅</i>Fijos del mes</button>
       <p class="grupo">Mirar</p>
       <button type="button" data-pantalla="analisis"><i aria-hidden="true">🍩</i>Dashboard</button>
       <button type="button" data-pantalla="cuotas"><i aria-hidden="true">💳</i>Tarjeta</button>
@@ -680,17 +739,18 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=7.1"></script>
-  <script src="montos.js?v=7.1"></script>
-  <script src="app.js?v=7.1"></script>
-  <script src="ciclo.js?v=7.1"></script>
-  <script src="fijos.js?v=7.1"></script>
-  <script src="categorias.js?v=7.1"></script>
-  <script src="inicio.js?v=7.1"></script>
-  <script src="semanal.js?v=7.1"></script>
-  <script src="cuotas.js?v=7.1"></script>
-  <script src="dona.js?v=7.1"></script>
-  <script src="analisis.js?v=7.1"></script>
-  <script src="analista.js?v=7.1"></script>
+  <script src="config.js?v=8.0"></script>
+  <script src="montos.js?v=8.0"></script>
+  <script src="app.js?v=8.0"></script>
+  <script src="ciclo.js?v=8.0"></script>
+  <script src="fijos.js?v=8.0"></script>
+  <script src="categorias.js?v=8.0"></script>
+  <script src="inicio.js?v=8.0"></script>
+  <script src="semanal.js?v=8.0"></script>
+  <script src="cuotas.js?v=8.0"></script>
+  <script src="dona.js?v=8.0"></script>
+  <script src="analisis.js?v=8.0"></script>
+  <script src="analista.js?v=8.0"></script>
+  <script src="pagos.js?v=8.0"></script>
 </body>
 </html>
