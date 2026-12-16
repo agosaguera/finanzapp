@@ -70,6 +70,7 @@ async function mostrarCiclo() {
   ponerNumero("n-si-o-si", x.presupuesto_si_o_si, "Sin presupuesto");
   ponerNumero("n-libre", x.libre_para_gastar, "Sin presupuesto");
   ponerNumero("n-me-queda", x.me_queda);
+  mostrarPagadoYPendiente(x);
   if (Number(x.ingresos) === 0) mensajeInicio("Todavía no hay ingresos cargados en este ciclo.");
   else mensajeInicio("");
 
@@ -300,4 +301,33 @@ function filaGastado(m, conTipo) {
         ? `${formatearMonto(Number(m.monto), "USD")}<br><small>${formatearPesos(Number(m.monto_ars))}</small>`
         : formatearPesos(Number(m.monto_ars))}</span>
     </li>`;
+}
+
+// Versión 8: En la cuenta, los fijos que faltan pagar y de dónde sale el Disponible.
+// Solo en los ciclos donde los fijos se marcan (los viejos quedan como antes).
+async function mostrarPagadoYPendiente(x) {
+  const marca = !!x.fijos_a_marcar;
+  $("dato-en-la-cuenta").hidden = !marca;
+  $("bloque-de-donde").hidden = !marca;
+  $("aviso-pendientes").hidden = true;
+  if (!marca) return;
+  ponerNumero("n-en-la-cuenta", x.en_la_cuenta);
+  ponerNumero("dd-ingresos", x.ingresos);
+  ponerNumero("dd-pagados", x.fijos_pagados);
+  ponerNumero("dd-variables", x.gastos_variables);
+  ponerNumero("dd-cuenta", x.en_la_cuenta);
+  ponerNumero("dd-pendientes", x.fijos_pendientes);
+  ponerNumero("dd-disponible", x.me_queda);
+
+  // Cuántos fijos faltan (atrasados incluidos, solo en el ciclo en curso)
+  let q = db.from("fijos_del_ciclo").select("ciclo, monto_ars").eq("estado", "Pendiente");
+  q = x.en_curso ? q.lte("ciclo_inicio", x.fecha_inicio) : q.eq("ciclo", x.ciclo);
+  const { data, error } = await q;
+  if (error || !data.length || cicloInicio !== x.ciclo) return;
+  const atrasados = data.filter((f) => f.ciclo !== x.ciclo).length;
+  $("pendientes-titulo").textContent = `Te ${data.length === 1 ? "falta" : "faltan"} pagar ${data.length} fijo${data.length === 1 ? "" : "s"}`;
+  $("pendientes-bajada").textContent = formatearPesos(data.reduce((t, f) => t + Number(f.monto_ars), 0)) +
+    (atrasados ? ` · ${atrasados} atrasado${atrasados === 1 ? "" : "s"}` : "");
+  $("aviso-pendientes").classList.toggle("con-atrasados", atrasados > 0);
+  $("aviso-pendientes").hidden = !x.en_curso;
 }

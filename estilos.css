@@ -774,3 +774,70 @@ input[type="month"] {
 .tarjeta-metodo .ver { font-size: 0.85rem; font-weight: 700; color: var(--marca); white-space: nowrap; }
 .tarjeta-metodo .cabeza-metodo:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; border-radius: 10px; }
 #por-metodo { display: contents; }
+
+/* =====================================================================
+   Versión 8: sueldo al abrir el ciclo y Fijos del mes (se marcan como pagados)
+   ===================================================================== */
+.bloque-sueldo { padding: 12px 14px; border-radius: 16px; border: 2px solid var(--marca); gap: 8px; }
+.bloque-sueldo legend { font-weight: 800; padding: 0 4px; }
+.bloque-sueldo .ayuda { margin: 0; }
+
+/* Inicio: En la cuenta, al lado del Disponible */
+.dato-cabecera.dato-chico { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 0; }
+.dato-cabecera.dato-chico .globo { flex-basis: 100%; }
+.dato-cabecera.dato-chico strong { font-size: 1.25rem; }
+.dato-cabecera[hidden] { display: none; }
+.aviso-pendientes {
+  font: inherit; color: var(--amarillo-tinta); background: var(--amarillo-fondo); text-align: left; cursor: pointer;
+  display: flex; flex-direction: row; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; margin-bottom: 16px; min-height: 56px;
+}
+.aviso-pendientes.con-atrasados { color: var(--rojo-tinta); background: var(--rojo-fondo); }
+.aviso-pendientes b { display: block; font-weight: 800; }
+.aviso-pendientes small { display: block; font-size: 0.85rem; }
+.aviso-pendientes .flecha { font-weight: 800; white-space: nowrap; }
+.aviso-pendientes[hidden], #bloque-de-donde[hidden] { display: none; }
+.cuenta { display: flex; flex-direction: column; gap: 6px; }
+.cuenta .fila { display: flex; justify-content: space-between; gap: 10px; font-size: 0.95rem; }
+.cuenta .fila strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cuenta .fila.total { border-top: 1px solid var(--borde); padding-top: 8px; font-weight: 700; }
+.cuenta .fila.falta { color: var(--rojo-tinta); }
+.cuenta .fila.marca { color: var(--marca); }
+
+/* Fijos del mes */
+.barra-pagos { height: 10px; border-radius: 999px; background: var(--cabecera-velo); overflow: hidden; margin-top: 8px; }
+.barra-pagos i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--verde-tinta); transition: width 0.3s; }
+#pantalla-pagos .tarjeta h2 { margin: 0 0 4px; }
+.pagos li.pago { gap: 12px; }
+.pagos .circulo {
+  width: 34px; height: 34px; flex: none; border-radius: 50%; border: 2px solid var(--borde); background: var(--tarjeta);
+  color: #fff; font-weight: 800; font-size: 1rem; cursor: pointer; display: grid; place-items: center; padding: 0;
+  outline-offset: 4px; box-sizing: border-box;
+}
+.pagos .circulo::after { content: ""; position: absolute; inset: -6px; }
+.pagos .circulo { position: relative; }
+.pagos .pagado .circulo { background: var(--verde-tinta); border-color: var(--verde-tinta); }
+.pagos .pagado strong { text-decoration: line-through; color: var(--suave); }
+.monto-boton {
+  font: inherit; font-weight: 700; color: var(--texto); background: transparent; border: 0; border-radius: 10px;
+  padding: 10px 6px; min-height: 44px; cursor: pointer; text-decoration: underline dotted var(--suave); text-underline-offset: 4px;
+}
+.monto-boton[aria-expanded="true"] { background: var(--marca-suave); color: var(--marca); }
+.pagos .atrasado strong { color: var(--rojo-tinta); }
+.pagos li.acciones-atrasado { border-top: 0; padding-top: 0; justify-content: flex-end; gap: 8px; }
+.pagos li.acciones-atrasado .boton-chico { min-height: 40px; padding: 8px 16px; }
+.boton-gris { background: var(--campo); color: var(--suave); }
+.seccion-atrasados { background: var(--rojo-fondo); }
+.seccion-atrasados h2, .seccion-atrasados .ayuda { color: var(--rojo-tinta); }
+.seccion-atrasados .lista li { border-color: rgba(155, 51, 64, 0.15); }
+.pagos li.editor-pago { flex-direction: column; align-items: stretch; gap: 8px; border-top: 0; padding: 12px; border-radius: 14px; background: var(--marca-suave); }
+.editor-pago .ayuda { margin: 0; font-size: 0.85rem; }
+.botones-editor { display: flex; gap: 8px; align-items: center; }
+.botones-editor .boton-principal { flex: 1; }
+.botones-editor .boton-chico { min-height: 44px; padding: 8px 16px; }
+.resumen-tarjeta .cabeza-resumen { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin: -4px -4px 4px; border-radius: 16px; background: var(--marca-suave); }
+.resumen-tarjeta.pagado .cabeza-resumen { background: var(--verde-fondo); }
+.resumen-tarjeta .cabeza-resumen small { color: var(--suave); }
+.resumen-tarjeta .cabeza-resumen strong { font-size: 1.2rem; font-weight: 800; }
+.atajos-resumen { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
+.enlace { font: inherit; font-size: 0.88rem; font-weight: 800; color: var(--marca); background: transparent; border: 0; padding: 10px 0; min-height: 44px; cursor: pointer; }
+.boton-ancho { width: 100%; min-height: 48px; }
