@@ -73,7 +73,7 @@ async function abrirCiclo() {
     db.from("cambios_monto").select("*"),
   ]);
   // Versión 9: lo que quedó en la cuenta en cada ciclo (para proponer el saldo del nuevo)
-  const res = await db.from("resumen_ciclo").select("ciclo, en_la_cuenta");
+  const res = await db.from("resumen_ciclo").select("ciclo, en_la_cuenta, ingresos, proximo_cobro");
   enLaCuenta = {};
   if (!res.error) res.data.forEach((r) => { enLaCuenta[r.ciclo] = Number(r.en_la_cuenta); });
   if (c.error || cat.error || pres.error) {
@@ -92,12 +92,22 @@ async function abrirCiclo() {
     .sort((a, b) => (a.fecha_inicio < b.fecha_inicio ? 1 : -1))[0] || null;
 
   const actual = ciclos.find((x) => x.en_curso);
-  // Versión 6: "Ciclo en curso · Diciembre 2026" y "Desde el 05/12/2026 hasta: pendiente"
+  // Versión 11: "Ciclo en curso · Diciembre 2026 · Desde el 15/12 · cobrás cerca del 15/01"
+  const resActual = actual && !res.error ? res.data.find((r) => r.ciclo === actual.nombre) : null;
   $("ciclo-bajada").innerHTML = actual
     ? `<span>Ciclo en curso</span>
        <strong>${escapar(etiquetaCiclo(actual.nombre, actual.fecha_inicio).replace(/^Ciclo\s+/i, ""))}</strong>
-       <small>Desde el ${fechaLarga(actual.fecha_inicio)} hasta: ${actual.fecha_fin ? fechaLarga(actual.fecha_fin) : "pendiente (cuando vuelvas a cobrar)"}</small>`
+       <small>Desde el ${fechaCorta(actual.fecha_inicio)}${resActual && resActual.proximo_cobro ? ` · cobrás cerca del ${fechaCorta(resActual.proximo_cobro)}` : ""}</small>`
     : "<strong>Todavía no hay ciclos</strong>";
+  // Los datos del ciclo en curso, con Corregir
+  $("datos-ciclo").hidden = !actual;
+  if (actual) {
+    const saldo = Number(actual.saldo_inicial || 0);
+    $("cd-saldo").textContent = (saldo < 0 ? "−" : "") + formatearPesos(Math.abs(saldo));
+    $("cd-saldo").className = saldo < -0.5 ? "negativo" : "";
+    $("cd-ingresos").textContent = resActual ? formatearPesos(Number(resActual.ingresos)) : "…";
+    $("cd-dolar").textContent = formatearMonto(Number(actual.cotizacion), "ARS");
+  }
 
   // Historial: agrupado por año, el más nuevo arriba
   let anio = null;
@@ -121,7 +131,6 @@ async function abrirCiclo() {
   if (cicloEnForm === NUEVO || ciclos.some((x) => x.nombre === cicloEnForm)) prepararFormulario();
   else cerrarFormCiclo();
   abrirFijos();
-  abrirTusVariables();
   abrirCategorias();
 }
 
@@ -144,6 +153,15 @@ function cerrarFormCiclo() {
 }
 
 $("boton-nuevo-ciclo").addEventListener("click", () => abrirFormCiclo(NUEVO));
+// Versión 11: Corregir y Categorías abren el mismo formulario del ciclo en curso
+function corregirCicloActual(enCategorias) {
+  const actual = ciclos.find((x) => x.en_curso);
+  if (!actual) return;
+  abrirFormCiclo(actual.nombre);
+  if (enCategorias) setTimeout(() => $("titulo-presupuesto-cat").scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+}
+$("boton-corregir-ciclo").addEventListener("click", () => corregirCicloActual(false));
+$("hub-categorias").addEventListener("click", () => corregirCicloActual(true));
 $("boton-cerrar-ciclo").addEventListener("click", cerrarFormCiclo);
 $("lista-ciclos").addEventListener("click", (e) => {
   const li = e.target.closest("li[data-ciclo]");
@@ -423,7 +441,7 @@ $("form-ciclo").addEventListener("submit", async (e) => {
           ? ` Ojo: el sueldo no se cargó (${r4.error.message}). Cargalo a mano con el +.`
           : ` Cargué tu sueldo (${formatearMonto(sueldo, divisaSueldo())}).`;
       }
-      if (!extra.startsWith(" Ojo")) extra += " Tus fijos ya están en Fijos del mes para marcarlos.";
+      if (!extra.startsWith(" Ojo")) extra += " Tus fijos ya están en Fijos para marcarlos.";
     }
 
     cicloEnForm = null;  // listo: se cierra el formulario

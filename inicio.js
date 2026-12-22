@@ -2,8 +2,8 @@
 // Pantalla de inicio (paso 6, rearmada en la versión 6)
 // Muestra lo que ya calculan las vistas del paso 3: no hace cuentas.
 //   resumen_ciclo         → Disponible y las tarjetas de arriba
-//   gastos_por_categoria  → la dona de fijos y variables, y la alerta de Desconocidos
-//   categorias_ciclo      → las reservas por categoría (antes estaban en Semanal)
+//   gastos_por_categoria  → la alerta de Desconocidos y las categorías sin límite
+//   categorias_ciclo      → tus categorías con presupuesto ("Gastaste $X de $Y")
 // =====================================================================
 
 // Alerta de Desconocidos: qué parte de tus gastos variables no sabés en qué fue.
@@ -33,8 +33,7 @@ function ponerNumero(id, valor, textoSinDato) {
 
 async function abrirInicio() {
   mensajeInicio("");
-  $("bloque-gastado").hidden = true;
-  $("boton-gastado").setAttribute("aria-expanded", "false");
+  cerrarDeDonde();
   const r = await db.from("resumen_ciclo").select("*").order("fecha_inicio", { ascending: false });
   if (r.error) return mensajeInicio("No pude leer los ciclos. ¿Corriste el paso 4 en Supabase?");
   resumenes = r.data;
@@ -47,6 +46,13 @@ async function abrirInicio() {
     cicloInicio = (resumenes.find((x) => x.en_curso) || resumenes[0]).ciclo;
   }
   $("inicio-ciclo").innerHTML = opcionesCiclos(resumenes);
+  // Versión 11: el ciclo en curso dice cuánto falta para cobrar ("Diciembre · cobrás en 24 días")
+  const enCurso = resumenes.find((r) => r.en_curso);
+  const op = enCurso && [...$("inicio-ciclo").options].find((o) => o.value === enCurso.ciclo);
+  if (op && enCurso.dias_restantes !== null && enCurso.dias_restantes !== undefined) {
+    const d = Number(enCurso.dias_restantes);
+    op.textContent = `${mesDelCiclo(enCurso.ciclo)} · ${d <= 0 ? "cobrás hoy" : `cobrás en ${d} día${d === 1 ? "" : "s"}`}`;
+  }
   $("inicio-ciclo").value = cicloInicio;
 
   mostrarCiclo();
@@ -54,8 +60,24 @@ async function abrirInicio() {
 
 $("inicio-ciclo").addEventListener("change", () => {
   cicloInicio = $("inicio-ciclo").value;
+  cerrarDeDonde();
   mostrarCiclo();
 });
+
+// Versión 11: tocando Podés gastar ves de dónde sale (antes era un desplegable aparte)
+let deDondeHay = false;
+function cerrarDeDonde() {
+  $("bloque-de-donde").hidden = true;
+  $("boton-podes").setAttribute("aria-expanded", "false");
+}
+$("boton-podes").addEventListener("click", () => {
+  if (!deDondeHay) return;
+  const abrir = $("bloque-de-donde").hidden;
+  $("bloque-de-donde").hidden = !abrir;
+  $("boton-podes").setAttribute("aria-expanded", String(abrir));
+  if (abrir) $("bloque-de-donde").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("boton-cerrar-de-donde").addEventListener("click", cerrarDeDonde);
 
 async function mostrarCiclo() {
   const x = resumenes.find((r) => r.ciclo === cicloInicio);
@@ -63,12 +85,9 @@ async function mostrarCiclo() {
 
   $("inicio-fechas").textContent = x.fecha_fin
     ? `Del ${fechaCorta(x.fecha_inicio)} al ${fechaCorta(x.fecha_fin)}`
+    : x.proximo_cobro ? `hasta que cobres, cerca del ${fechaCorta(x.proximo_cobro)}`
     : `Desde el ${fechaCorta(x.fecha_inicio)}, hasta que cobres de nuevo`;
 
-  ponerNumero("n-ingresos", x.ingresos);
-  ponerNumero("n-gastado", x.gastado);
-  ponerNumero("n-si-o-si", x.presupuesto_si_o_si, "Sin presupuesto");
-  ponerNumero("n-libre", x.libre_para_gastar, "Sin presupuesto");
   ponerNumero("n-me-queda", x.me_queda);
   mostrarPorDia(x);
   mostrarAhorro(x);
@@ -78,8 +97,6 @@ async function mostrarCiclo() {
 
   reservaElegida = null;
   $("bloque-reserva").hidden = true;
-  // Si el detalle de lo gastado estaba abierto, se actualiza con el ciclo nuevo
-  if (!$("bloque-gastado").hidden) cargarGastado();
   const ul = $("inicio-reservas");
   const [cat, gas] = await Promise.all([
     db.from("categorias_ciclo").select("*").eq("ciclo", cicloInicio).order("categoria"),
@@ -96,12 +113,34 @@ async function mostrarCiclo() {
       .filter((g) => !nombres.has(g.categoria) && Number(g.variables) > 0)
       .map((g) => ({ categoria: g.categoria, presupuesto: null, gastado: g.variables, porcentaje: null, estado: "Sin datos" }))
       .sort((a, b) => Number(b.gastado) - Number(a.gastado));
-    const filas = [...conPres, ...sinPres];
-    ul.innerHTML = filas.length ? filas.map(filaReserva).join("") : '<li class="vacio">Sin gastos en este ciclo.</li>';
+    ul.innerHTML = conPres.length ? conPres.map(filaReserva).join("")
+      : '<li class="vacio">Ninguna categoría tiene presupuesto en este ciclo. Lo armás en Presupuesto → Categorías.</li>';
+    sinLimite = sinPres;
+    sinLimiteTodas = false;
+    dibujarSinLimite();
   }
   mostrarAlertaDesconocidos(gas);
-  mostrarDona(gas);
 }
+
+// Versión 11: las categorías sin presupuesto van en una línea ("Sin límite este mes")
+let sinLimite = [];
+let sinLimiteTodas = false;
+const SIN_LIMITE_VISIBLES = 4;
+function dibujarSinLimite() {
+  const caja = $("inicio-sin-limite");
+  caja.hidden = !sinLimite.length;
+  const ver = sinLimiteTodas ? sinLimite : sinLimite.slice(0, SIN_LIMITE_VISIBLES);
+  const resto = sinLimite.length - ver.length;
+  $("sin-limite-lista").innerHTML = ver.map((c) =>
+    `<button type="button" class="enlace-cat${c.categoria === reservaElegida ? " elegida" : ""}" data-categoria="${escapar(c.categoria)}">${escapar(conEmoji(c.categoria))} ${formatearPesos(Number(c.gastado))}</button>`).join("") +
+    (resto > 0 ? `<button type="button" class="enlace-cat mas" data-mas="1">y ${resto} más</button>` : "");
+}
+$("sin-limite-lista").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.mas) { sinLimiteTodas = true; return dibujarSinLimite(); }
+  elegirReservaNombre(b.dataset.categoria);
+});
 
 function mostrarAlertaDesconocidos(gas) {
   const p = $("alerta-desconocidos");
@@ -120,64 +159,39 @@ function mostrarAlertaDesconocidos(gas) {
   p.hidden = false;
 }
 
-// Versión 6: dona de fijos contra variables, con porcentaje y monto.
-// Es un dibujo de CSS (conic-gradient), sin librerías, para que cargue al toque.
-function mostrarDona(gas) {
-  const dona = $("inicio-dona");
-  const ley = $("inicio-dona-leyenda");
-  const filas = gas.error ? [] : gas.data;
-  const fijos = filas.reduce((t, g) => t + Number(g.fijos), 0);
-  const variables = filas.reduce((t, g) => t + Number(g.variables), 0);
-  const total = fijos + variables;
-  if (total <= 0) {
-    dona.style.background = "";
-    dona.setAttribute("aria-label", "Sin gastos");
-    ley.innerHTML = "<span>Sin gastos en este ciclo.</span>";
-    return;
-  }
-  const pf = Math.round((fijos / total) * 100);
-  const corte = (fijos / total) * 100;
-  dona.style.background = `conic-gradient(var(--fijo) 0% ${corte}%, var(--variable) ${corte}% 100%)`;
-  const textos = [`Fijos ${pf} % · ${formatearPesos(fijos)}`, `Variables ${100 - pf} % · ${formatearPesos(variables)}`];
-  dona.setAttribute("aria-label", textos.join(", "));
-  ley.innerHTML = `<span style="--c:var(--fijo)">${escapar(textos[0])}</span>` +
-    `<span style="--c:var(--variable)">${escapar(textos[1])}</span>`;
-}
-
 // ------------------------------------------------------------- reservas
 
 let reservaElegida = null;
 
-// Una categoría: presupuestado, gastado, la barra y el % (verde < 60, naranja 60–100, rojo > 100)
+// Versión 11: "Gastaste $X de $Y" y "Te quedan $Z" (o "Te pasaste $Z" en rojo), con la barra llena = lo gastado
 function filaReserva(c) {
   const gastado = Number(c.gastado);
-  const tienePres = c.presupuesto !== null && c.presupuesto !== undefined;
-  const pct = tienePres && Number(c.presupuesto) > 0 ? Math.round((gastado / Number(c.presupuesto)) * 100) : null;
-  const clase = c.estado === "Vengo bien" ? "verde" : c.estado === "Me pasé" ? "rojo" : "sin-datos";
-  const colorPct = pct === null ? "" : pct > 100 ? "rojo" : pct >= 60 ? "naranja" : "verde";
-  const barra = pct === null ? "" : `
-      <div class="barra-uso"><div class="${clase}" style="width:${Math.min(Math.max(pct, 0), 100)}%"></div></div>`;
+  const pres = Number(c.presupuesto);
+  const paso = gastado > pres + 0.5;
+  const parte = pres > 0 ? gastado / pres : gastado > 0 ? 1 : 0;
+  const color = paso ? "paso" : parte >= 0.8 ? "cerca" : "va-bien";
+  const queda = paso ? `Te pasaste ${formatearPesos(gastado - pres)}` : `Te quedan ${formatearPesos(pres - gastado)}`;
   return `
-    <li class="${c.categoria === reservaElegida ? "elegida" : ""}" data-categoria="${escapar(c.categoria)}" role="button" tabindex="0">
+    <li class="cat${c.categoria === reservaElegida ? " elegida" : ""}" data-categoria="${escapar(c.categoria)}" role="button" tabindex="0">
       <div class="fila">
         <span class="nombre-cat">${escapar(conEmoji(c.categoria))}</span>
-        ${tienePres && c.estado !== "Sin datos" ? `<span class="estado ${clase === "verde" ? "bien" : "paso"}">${escapar(c.estado)}</span>` : ""}
+        <span class="queda ${paso ? "paso" : ""}">${queda}</span>
       </div>
-      <div class="detalle">
-        <span>Presupuestado: ${tienePres ? formatearPesos(Number(c.presupuesto)) : "sin presupuesto"}</span>
-      </div>
-      <div class="detalle">
-        <span>Gastado: ${formatearPesos(gastado)}</span>
-        ${pct === null ? "" : `<span class="pct-uso ${colorPct}">${pct} %</span>`}
-      </div>${barra}
+      <div class="barra-cat"><div class="${color}" style="width:${Math.round(Math.min(Math.max(parte, 0), 1) * 100)}%"></div></div>
+      <small>Gastaste ${formatearPesos(gastado)} de ${formatearPesos(pres)}</small>
     </li>`;
 }
 
-function elegirReserva(li) {
-  reservaElegida = li.dataset.categoria;
-  document.querySelectorAll("#inicio-reservas li").forEach((x) => x.classList.toggle("elegida", x === li));
+function elegirReservaNombre(nombre) {
+  reservaElegida = nombre;
+  document.querySelectorAll("#inicio-reservas li[data-categoria], #sin-limite-lista [data-categoria]")
+    .forEach((x) => x.classList.toggle("elegida", x.dataset.categoria === nombre));
   mostrarGastosReserva();
   $("bloque-reserva").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function elegirReserva(li) {
+  elegirReservaNombre(li.dataset.categoria);
 }
 $("inicio-reservas").addEventListener("click", (e) => {
   const li = e.target.closest("li[data-categoria]");
@@ -190,9 +204,7 @@ $("inicio-reservas").addEventListener("keydown", (e) => {
 $("boton-cerrar-reserva").addEventListener("click", () => {
   reservaElegida = null;
   $("bloque-reserva").hidden = true;
-  // Si el detalle de lo gastado estaba abierto, se actualiza con el ciclo nuevo
-  if (!$("bloque-gastado").hidden) cargarGastado();
-  document.querySelectorAll("#inicio-reservas li.elegida").forEach((x) => x.classList.remove("elegida"));
+  document.querySelectorAll("#inicio-reservas .elegida, #sin-limite-lista .elegida").forEach((x) => x.classList.remove("elegida"));
 });
 
 // Los gastos variables de la categoría elegida, en el ciclo elegido
@@ -224,94 +236,14 @@ function filaGasto(m) {
     </li>`;
 }
 
-// ------------------------------------------------------------- lo gastado (versión 6, paso 2)
-// Tocando el número de Gastado ves de dónde sale: los fijos del ciclo
-// (con el día que se debitan) y los variables. Por defecto, agrupado por tipo.
-
-let gastadoCiclo = [];
-
-$("boton-gastado").addEventListener("click", () => {
-  const abrir = $("bloque-gastado").hidden;
-  $("boton-gastado").setAttribute("aria-expanded", String(abrir));
-  if (!abrir) { $("bloque-gastado").hidden = true; return; }
-  cargarGastado(true);
-});
-$("boton-cerrar-gastado").addEventListener("click", () => {
-  $("bloque-gastado").hidden = true;
-  $("boton-gastado").setAttribute("aria-expanded", "false");
-});
-document.querySelectorAll('input[name="orden-gastado"]').forEach((r) => r.addEventListener("change", dibujarGastado));
-
-async function cargarGastado(bajar) {
-  const ciclo = cicloInicio;
-  $("bloque-gastado").hidden = false;
-  $("lista-gastado").innerHTML = '<li class="vacio">Cargando…</li>';
-  if (bajar) $("bloque-gastado").scrollIntoView({ behavior: "smooth", block: "start" });
-  const { data, error } = await db.from("movimientos_por_ciclo")
-    .select("id, detalle, categoria, fijo_variable, modalidad, fecha_inicio, fecha_fin, ciclo_inicio, monto, divisa, monto_ars")
-    .eq("ciclo", ciclo).eq("tipo", "Gasto").eq("es_ahorro", false); // versión 9: el ahorro no es gasto
-  if (ciclo !== cicloInicio) return;
-  if (error) { $("lista-gastado").innerHTML = '<li class="vacio">No pude leer los gastos.</li>'; return; }
-  gastadoCiclo = data.map((m) => {
-    const fecha = m.fijo_variable === "Fijo" ? fechaEnCiclo(m.fecha_inicio, m.ciclo_inicio) : m.fecha_inicio;
-    const tipo = m.fijo_variable !== "Fijo" ? "Variable" : m.modalidad === "Cuota" ? "Cuota" : "Fijo";
-    return { ...m, categoria: nombreCategoria(m.categoria), fecha, tipoGasto: tipo };
-  });
-  dibujarGastado();
-}
-
-const GRUPOS_GASTADO = [
-  { tipo: "Cuota", titulo: "Cuotas" },
-  { tipo: "Fijo", titulo: "Recurrentes" },
-  { tipo: "Variable", titulo: "Variables" },
-];
-
-function dibujarGastado() {
-  const ul = $("lista-gastado");
-  if (!gastadoCiclo.length) { ul.innerHTML = '<li class="vacio">Sin gastos en este ciclo.</li>'; return; }
-  const orden = valorDe("orden-gastado");
-  const porFecha = (a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0);
-  if (orden === "tipo") {
-    ul.innerHTML = GRUPOS_GASTADO.map((g) => {
-      const items = gastadoCiclo.filter((m) => m.tipoGasto === g.tipo).sort(porFecha);
-      if (!items.length) return "";
-      const total = items.reduce((t, m) => t + Number(m.monto_ars), 0);
-      return `<li class="dia"><span>${g.titulo}</span><small>${formatearPesos(total)}</small></li>` +
-        items.map((m) => filaGastado(m, false)).join("");
-    }).join("");
-    return;
-  }
-  const items = [...gastadoCiclo].sort(orden === "fecha" ? porFecha : (a, b) => Number(b.monto_ars) - Number(a.monto_ars));
-  ul.innerHTML = items.map((m) => filaGastado(m, true)).join("");
-}
-
-// Monto, fecha, tipo (fijo, variable o cuota), detalle y categoría
-function filaGastado(m, conTipo) {
-  const tipo = m.tipoGasto === "Cuota" ? textoCuota(m.fecha_inicio, m.fecha_fin, m.fecha)
-    : m.tipoGasto === "Fijo" ? "Recurrente" : "Variable";
-  const fecha = m.tipoGasto === "Variable" ? fechaCorta(m.fecha)
-    : (m.fecha <= hoy() ? "se debitó el " : "se debita el ") + fechaCorta(m.fecha);
-  const partes = [escapar(conEmoji(m.categoria)), fecha];
-  if (conTipo || m.tipoGasto === "Cuota") partes.push(tipo);
-  return `
-    <li>
-      <div class="crece">
-        <strong>${escapar(m.detalle)}</strong>
-        <small>${partes.join(" · ")}</small>
-      </div>
-      <span class="importe">${m.divisa === "USD"
-        ? `${formatearMonto(Number(m.monto), "USD")}<br><small>${formatearPesos(Number(m.monto_ars))}</small>`
-        : formatearPesos(Number(m.monto_ars))}</span>
-    </li>`;
-}
-
 // Versión 8: En la cuenta, los fijos que faltan pagar y de dónde sale el Disponible.
 // Solo en los ciclos donde los fijos se marcan (los viejos quedan como antes).
 async function mostrarPagadoYPendiente(x) {
   const marca = !!x.fijos_a_marcar;
   $("dato-en-la-cuenta").hidden = !marca;
-  $("bloque-de-donde").hidden = !marca;
-  $("aviso-pendientes").hidden = true;
+  deDondeHay = marca;
+  $("boton-podes").classList.toggle("sin-detalle", !marca);
+  $("comprometido-bajada").textContent = "Ver";
   if (!marca) return;
   ponerNumero("n-en-la-cuenta", x.en_la_cuenta);
   ponerNumero("n-comprometido", x.comprometido);
@@ -338,13 +270,9 @@ async function mostrarPagadoYPendiente(x) {
   ]);
   if (r1.error || cicloInicio !== x.ciclo) return;
   const data = [...r1.data, ...(r2.error ? [] : r2.data.map((a) => ({ ...a, ciclo: x.ciclo })))];
-  if (!data.length) return;
-  const atrasados = data.filter((f) => f.ciclo !== x.ciclo).length;
-  $("pendientes-titulo").textContent = `Te ${data.length === 1 ? "falta" : "faltan"} pagar ${data.length} fijo${data.length === 1 ? "" : "s"}`;
-  $("pendientes-bajada").textContent = formatearPesos(data.reduce((t, f) => t + Number(f.monto_ars), 0)) +
-    (atrasados ? ` · ${atrasados} atrasado${atrasados === 1 ? "" : "s"}` : "");
-  $("aviso-pendientes").classList.toggle("con-atrasados", atrasados > 0);
-  $("aviso-pendientes").hidden = !x.en_curso;
+  // Versión 11: "4 por pagar · Ver" debajo de Comprometido
+  if (!data.length) { $("comprometido-bajada").textContent = x.en_curso ? "Nada por pagar" : ""; return; }
+  $("comprometido-bajada").textContent = `${data.length} por pagar · Ver`;
 }
 
 // ------------------------------------------------------------- versión 9: ahorro y saldo
@@ -354,7 +282,7 @@ function mostrarAhorro(x) {
   const p = $("inicio-ahorro");
   const ahorro = Number(x.ahorro || 0);
   p.hidden = ahorro <= 0;
-  if (ahorro > 0) p.textContent = `${conEmoji("Ahorro")}: ahorraste ${formatearPesos(ahorro)} este ciclo. No cuenta como gasto.`;
+  if (ahorro > 0) p.textContent = `${emojis.Ahorro ? emojis.Ahorro + " " : ""}Ahorraste ${formatearPesos(ahorro)} este ciclo`;
 }
 
 function mensajeAjustar(texto, tipo) {
