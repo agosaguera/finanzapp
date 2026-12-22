@@ -70,7 +70,6 @@ function mostrar(pantalla) {
   $("pantalla-movimientos").hidden = pantalla !== "movimientos";
   $("pantalla-cuotas").hidden = pantalla !== "cuotas";
   $("pantalla-analisis").hidden = pantalla !== "analisis";
-  $("pantalla-analista").hidden = pantalla !== "analista";
   $("pantalla-pagos").hidden = pantalla !== "pagos";
   $("menu").hidden = pantalla === "login";
   cerrarMenu();
@@ -85,7 +84,6 @@ function mostrar(pantalla) {
   if (pantalla === "movimientos") abrirMovimientos();
   if (pantalla === "cuotas") abrirCuotas();
   if (pantalla === "analisis") abrirAnalisis();
-  if (pantalla === "analista") abrirAnalista();
   if (pantalla === "pagos") abrirPagos();
 }
 
