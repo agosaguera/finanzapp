@@ -14,6 +14,7 @@
 let pagosCiclo = null;   // el ciclo en curso (de ciclos_con_fin)
 let pagosFijos = [];     // filas de fijos_del_ciclo: las del ciclo en curso y los atrasados
 let pagoEditando = null; // "movimiento_id|ciclo" de la fila con el monto abierto
+let anticipados = [];    // versión 10: compromisos_anticipados (lo que pagás antes de cobrar)
 
 function mensajePagos(texto, tipo) {
   const p = $("pagos-mensaje");
@@ -43,10 +44,14 @@ async function abrirPagos() {
 }
 
 async function leerPagos() {
-  const r = await db.from("fijos_del_ciclo").select("*")
-    .or(`ciclo.eq."${pagosCiclo.nombre}",estado.eq.Pendiente`)
-    .lte("ciclo_inicio", pagosCiclo.fecha_inicio)
-    .order("detalle");
+  const [r, a] = await Promise.all([
+    db.from("fijos_del_ciclo").select("*")
+      .or(`ciclo.eq."${pagosCiclo.nombre}",estado.eq.Pendiente`)
+      .lte("ciclo_inicio", pagosCiclo.fecha_inicio)
+      .order("detalle"),
+    db.from("compromisos_anticipados").select("*").order("detalle"),
+  ]);
+  anticipados = a.error ? [] : a.data;
   if (r.error) {
     $("pagos-contenido").innerHTML = "";
     return mensajePagos("No pude leer tus fijos. ¿Corriste sql/9-fijos-a-marcar.sql en Supabase?", "error");
@@ -71,6 +76,16 @@ function montoDe(f) {
 
 function filaPago(f, atrasado) {
   const pagado = f.estado === "Pagado";
+  // Versión 10: ya lo pagaste antes de cobrar (en el ciclo anterior): solo se muestra
+  if (f.anticipado) return `
+    <li class="pago pagado">
+      <span class="circulo" aria-hidden="true">✓</span>
+      <div class="crece">
+        <strong>${escapar(f.detalle)}</strong>
+        <small>Pagado el ${fechaCorta(f.fecha_pago)}, antes de cobrar</small>
+      </div>
+      <span class="importe">${formatearPesos(montoDe(f))}</span>
+    </li>`;
   const clave = clavePago(f);
   const sub = pagado ? `Pagado el ${fechaCorta(f.fecha_pago)}` +
       (Number(f.monto_pagado) !== Number(f.monto) ? ` · ${formatearMonto(Number(f.monto_pagado), f.divisa)}` : "")
@@ -115,8 +130,8 @@ function dibujarPagos() {
   const atrasados = pagosFijos.filter((f) => f.ciclo !== pagosCiclo.nombre && f.estado === "Pendiente");
 
   // Cabecera: cuánto falta (atrasados incluidos) y la barra de lo pagado
-  const falta = [...del, ...atrasados].filter((f) => f.estado === "Pendiente").reduce((t, f) => t + Number(f.monto_ars), 0);
-  const pagado = del.filter((f) => f.estado === "Pagado").reduce((t, f) => t + Number(f.monto_pagado_ars), 0);
+  const falta = [...del, ...atrasados, ...anticipados].filter((f) => f.estado === "Pendiente").reduce((t, f) => t + Number(f.monto_ars), 0);
+  const pagado = [...del, ...anticipados].filter((f) => f.estado === "Pagado").reduce((t, f) => t + Number(f.monto_pagado_ars), 0);
   ponerNumero("n-falta-pagar", falta);
   $("pagos-bajada").textContent = `Pagado ${formatearPesos(pagado)} · ${etiquetaCiclo(pagosCiclo.nombre, pagosCiclo.fecha_inicio)}`;
   $("barra-pagado").style.width = (pagado + falta > 0 ? Math.round((pagado / (pagado + falta)) * 100) : 0) + "%";
@@ -136,6 +151,29 @@ function dibujarPagos() {
       <p class="ayuda ayuda-lista">De ciclos anteriores, sin pagar. Siguen acá hasta que los pagues o los descartes.</p>
       <ul class="lista pagos">${atrasados.map((f) => filaPago(f, true)).join("")}</ul>
     </section>`);
+
+  // Versión 10: lo que pagás antes de cobrar (cargos del próximo ciclo)
+  if (anticipados.length) {
+    const mes = new Date(anticipados[0].mes + "T12:00:00").toLocaleString("es-AR", { month: "long" });
+    secciones.push(`
+    <section class="tarjeta seccion-anticipados">
+      <h2>Antes de cobrar</h2>
+      <p class="ayuda ayuda-lista">Lo que pagás antes del próximo cobro (resumen de ${escapar(mes)}). Cuenta en este ciclo. Tocá el círculo cuando lo pagues.</p>
+      <ul class="lista pagos">${anticipados.map((f) => {
+        const pagado = f.estado === "Pagado";
+        return `
+        <li class="pago ${pagado ? "pagado" : ""}" data-anticipado="${f.movimiento_id}">
+          <button type="button" class="circulo" data-accion="alternar-anticipado"
+            aria-label="${pagado ? "Desmarcar" : "Marcar como pagado"}: ${escapar(f.detalle)}" aria-pressed="${pagado}">${pagado ? "✓" : ""}</button>
+          <div class="crece">
+            <strong>${escapar(f.detalle)}</strong>
+            <small>${pagado ? `Pagado el ${fechaCorta(f.fecha_pago)}` : escapar(f.metodo_pago)}${f.divisa === "USD" ? " · " + formatearMonto(Number(f.monto), "USD") : ""}</small>
+          </div>
+          <span class="importe">${formatearPesos(Number(pagado ? f.monto_pagado_ars : f.monto_ars))}</span>
+        </li>`;
+      }).join("")}</ul>
+    </section>`);
+  }
 
   const debito = del.filter((f) => f.metodo_pago === "Débito");
   secciones.push(`
@@ -210,6 +248,18 @@ $("pagos-contenido").addEventListener("click", async (e) => {
   const metodo = seccion && seccion.dataset.metodo;
   mensajePagos("");
 
+  if (accion === "alternar-anticipado") {
+    const id = Number(b.closest("[data-anticipado]").dataset.anticipado);
+    const a = anticipados.find((x) => x.movimiento_id === id);
+    if (!a) return;
+    b.disabled = true;
+    const r = a.estado === "Pagado"
+      ? await db.from("pagos_anticipados").delete().eq("movimiento_id", id).eq("mes", a.mes)
+      : await db.from("pagos_anticipados").upsert({ movimiento_id: id, mes: a.mes, monto: Number(a.monto), fecha_pago: hoy() },
+          { onConflict: "movimiento_id,mes" });
+    if (r.error) { b.disabled = false; return mensajePagos("No se guardó: " + r.error.message, "error"); }
+    return leerPagos();
+  }
   if (accion === "editar") { pagoEditando = pagoEditando === clavePago(f) ? null : clavePago(f); return dibujarPagos(); }
   if (accion === "cerrar") { pagoEditando = null; return dibujarPagos(); }
   if (accion === "guardar") return pagarConMonto(f, $("pago-monto").value);

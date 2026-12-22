@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
   <!-- El ?v= obliga al celu a bajar la versión nueva: subilo en cada cambio -->
-  <link rel="stylesheet" href="estilos.css?v=9.0">
+  <link rel="stylesheet" href="estilos.css?v=10.0">
 </head>
 <body>
 
@@ -40,8 +40,8 @@
       <h1>Cargar</h1>
       <!-- Versión 6: el mismo Disponible que en Inicio, de referencia mientras cargás -->
       <div class="dato-cabecera compacto">
-        <span>Disponible <button type="button" class="info" aria-label="Qué es Disponible" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Tus ingresos del ciclo en curso menos todo lo gastado, fijos incluidos. Es el mismo número que en Inicio.</span>
+        <span>Podés gastar <button type="button" class="info" aria-label="Qué es Podés gastar" aria-expanded="false">i</button></span>
+        <span class="globo" hidden>Lo que tenés menos lo que ya tiene destino (fijos que faltan pagar y lo que pagás antes de cobrar). Es el mismo número que en Inicio.</span>
         <strong id="carga-disponible">…</strong>
       </div>
     </header>
@@ -135,6 +135,12 @@
         <p id="cuotas-vista" class="vista-previa" aria-live="polite"></p>
       </fieldset>
 
+      <!-- Versión 10: fijos de tarjeta que pagás antes de cobrar (el 8) -->
+      <label class="interruptor" id="bloque-anticipado" hidden>
+        <input type="checkbox" id="pago-anticipado">
+        <span>Lo pago antes de cobrar <small>(cuenta en el ciclo en que lo pagás)</small></span>
+      </label>
+
       <label class="interruptor">
         <input type="checkbox" id="esencial">
         <span>Esencial</span>
@@ -169,16 +175,20 @@
         <select id="inicio-ciclo"></select>
       </label>
       <div class="dato-cabecera">
-        <span>Disponible <button type="button" class="info" aria-label="Qué es Disponible" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Lo que te queda después de pagar todo: lo que hay en la cuenta menos los fijos que todavía no pagaste (atrasados incluidos).</span>
+        <span><span id="etiqueta-podes">Podés gastar</span> <button type="button" class="info" aria-label="Qué es Podés gastar" aria-expanded="false">i</button></span>
+        <span class="globo" hidden>Lo que tenés menos lo comprometido: los fijos que todavía no pagaste (atrasados incluidos) y lo que pagás antes de cobrar. Lo podés gastar sin quedarte corta.</span>
         <strong id="n-me-queda">…</strong>
+        <b id="inicio-por-dia" class="por-dia" hidden></b>
         <small id="inicio-fechas"></small>
       </div>
       <!-- Versión 8: lo que debería haber en el banco -->
       <div class="dato-cabecera dato-chico" id="dato-en-la-cuenta" hidden>
-        <span>En la cuenta <button type="button" class="info" aria-label="Qué es En la cuenta" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Con lo que arrancaste el ciclo, más los ingresos, menos los fijos que ya marcaste como pagados, los variables y lo que ahorraste. Tiene que coincidir con la suma de tus cuentas: si no coincide, te falta cargar algo o marcar un fijo.</span>
+        <span>Tengo <button type="button" class="info" aria-label="Qué es Tengo" aria-expanded="false">i</button></span>
+        <span class="globo" hidden>Toda tu plata, sumando todas tus cuentas (reservas y dólares incluidos). Tiene que coincidir con tus cuentas: si no coincide, te falta cargar algo o marcar un fijo.</span>
         <strong id="n-en-la-cuenta">…</strong>
+        <span class="separador" aria-hidden="true">·</span>
+        <span>Comprometido</span>
+        <strong id="n-comprometido">…</strong>
       </div>
     </header>
 
@@ -220,7 +230,7 @@
       <span class="flecha" aria-hidden="true">Ver ›</span>
     </button>
     <details class="tarjeta acordeon" id="bloque-de-donde" hidden>
-      <summary><h2>De dónde sale el Disponible</h2></summary>
+      <summary><h2>De dónde sale Podés gastar</h2></summary>
       <div class="contenido">
         <div class="cuenta">
           <div class="fila"><span>Arrancaste con</span><strong id="dd-saldo">…</strong></div>
@@ -228,9 +238,10 @@
           <div class="fila"><span>− Fijos ya pagados</span><strong id="dd-pagados">…</strong></div>
           <div class="fila"><span>− Variables gastados</span><strong id="dd-variables">…</strong></div>
           <div class="fila"><span>− Ahorro (variable)</span><strong id="dd-ahorro">…</strong></div>
-          <div class="fila total"><span>= En la cuenta</span><strong id="dd-cuenta">…</strong></div>
-          <div class="fila falta"><span>− Fijos que faltan pagar</span><strong id="dd-pendientes">…</strong></div>
-          <div class="fila total marca"><span>= Disponible</span><strong id="dd-disponible">…</strong></div>
+          <div class="fila total"><span>= Tengo</span><strong id="dd-cuenta">…</strong></div>
+          <div class="fila falta"><span>− Comprometido</span><strong id="dd-pendientes">…</strong></div>
+          <div class="fila total marca"><span>= Podés gastar</span><strong id="dd-disponible">…</strong></div>
+          <p class="ayuda" id="dd-por-dia" hidden></p>
         </div>
         <!-- Versión 9: si En la cuenta no coincide con tus cuentas, lo ajustás desde acá -->
         <div id="bloque-ajustar" hidden>
@@ -239,7 +250,7 @@
             <label>¿Cuánto tenés hoy, sumando todas tus cuentas?
               <input type="text" id="ajustar-tengo" inputmode="decimal" autocomplete="off" placeholder="Ej: 1.010.000">
             </label>
-            <p class="ayuda">Bancos, Mercado Pago (reservas incluidas) y dólares pasados a pesos. La app corrige con cuánto arrancaste el ciclo para que En la cuenta dé lo mismo. No toca ningún movimiento.</p>
+            <p class="ayuda">Bancos, Mercado Pago (reservas incluidas) y dólares pasados a pesos. La app corrige con cuánto arrancaste el ciclo para que Tengo dé lo mismo. No toca ningún movimiento.</p>
             <button type="submit" class="boton-principal">Ajustar</button>
           </form>
           <p id="ajustar-mensaje" class="mensaje" aria-live="polite" hidden></p>
@@ -762,18 +773,18 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=9.0"></script>
-  <script src="montos.js?v=9.0"></script>
-  <script src="app.js?v=9.0"></script>
-  <script src="ciclo.js?v=9.0"></script>
-  <script src="fijos.js?v=9.0"></script>
-  <script src="categorias.js?v=9.0"></script>
-  <script src="inicio.js?v=9.0"></script>
-  <script src="semanal.js?v=9.0"></script>
-  <script src="cuotas.js?v=9.0"></script>
-  <script src="dona.js?v=9.0"></script>
-  <script src="analisis.js?v=9.0"></script>
-  <script src="analista.js?v=9.0"></script>
-  <script src="pagos.js?v=9.0"></script>
+  <script src="config.js?v=10.0"></script>
+  <script src="montos.js?v=10.0"></script>
+  <script src="app.js?v=10.0"></script>
+  <script src="ciclo.js?v=10.0"></script>
+  <script src="fijos.js?v=10.0"></script>
+  <script src="categorias.js?v=10.0"></script>
+  <script src="inicio.js?v=10.0"></script>
+  <script src="semanal.js?v=10.0"></script>
+  <script src="cuotas.js?v=10.0"></script>
+  <script src="dona.js?v=10.0"></script>
+  <script src="analisis.js?v=10.0"></script>
+  <script src="analista.js?v=10.0"></script>
+  <script src="pagos.js?v=10.0"></script>
 </body>
 </html>

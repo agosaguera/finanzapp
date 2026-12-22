@@ -847,3 +847,13 @@ input[type="month"] {
 .linea-ahorro[hidden], #bloque-ajustar[hidden], .form-ajustar[hidden] { display: none; }
 #bloque-ajustar { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .form-ajustar { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+
+/* Versión 10: por día y lo que pagás antes de cobrar */
+.interruptor[hidden] { display: none; }
+.interruptor small { color: var(--texto-suave, inherit); font-weight: 400; }
+.por-dia { display: block; font-size: 1.1rem; font-weight: 800; margin-top: 2px; }
+.por-dia.negativo { color: var(--rojo-tinta); }
+.por-dia[hidden] { display: none; }
+.dato-cabecera.dato-chico .separador { flex-basis: 100%; height: 0; overflow: hidden; }
+.seccion-anticipados h2 { margin-top: 0; }
+span.circulo { display: inline-flex; align-items: center; justify-content: center; }

@@ -70,6 +70,7 @@ async function mostrarCiclo() {
   ponerNumero("n-si-o-si", x.presupuesto_si_o_si, "Sin presupuesto");
   ponerNumero("n-libre", x.libre_para_gastar, "Sin presupuesto");
   ponerNumero("n-me-queda", x.me_queda);
+  mostrarPorDia(x);
   mostrarAhorro(x);
   mostrarPagadoYPendiente(x);
   if (Number(x.ingresos) === 0) mensajeInicio("Todavía no hay ingresos cargados en este ciclo.");
@@ -313,6 +314,7 @@ async function mostrarPagadoYPendiente(x) {
   $("aviso-pendientes").hidden = true;
   if (!marca) return;
   ponerNumero("n-en-la-cuenta", x.en_la_cuenta);
+  ponerNumero("n-comprometido", x.comprometido);
   ponerNumero("dd-saldo", x.saldo_inicial);
   ponerNumero("dd-ingresos", x.ingresos);
   ponerNumero("dd-pagados", x.fijos_pagados);
@@ -327,10 +329,16 @@ async function mostrarPagadoYPendiente(x) {
   ponerNumero("dd-disponible", x.me_queda);
 
   // Cuántos fijos faltan (atrasados incluidos, solo en el ciclo en curso)
+  // Versión 10: más lo que pagás antes de cobrar
   let q = db.from("fijos_del_ciclo").select("ciclo, monto_ars").eq("estado", "Pendiente");
   q = x.en_curso ? q.lte("ciclo_inicio", x.fecha_inicio) : q.eq("ciclo", x.ciclo);
-  const { data, error } = await q;
-  if (error || !data.length || cicloInicio !== x.ciclo) return;
+  const [r1, r2] = await Promise.all([
+    q,
+    x.en_curso ? db.from("compromisos_anticipados").select("ciclo, monto_ars").eq("estado", "Pendiente") : { data: [] },
+  ]);
+  if (r1.error || cicloInicio !== x.ciclo) return;
+  const data = [...r1.data, ...(r2.error ? [] : r2.data.map((a) => ({ ...a, ciclo: x.ciclo })))];
+  if (!data.length) return;
   const atrasados = data.filter((f) => f.ciclo !== x.ciclo).length;
   $("pendientes-titulo").textContent = `Te ${data.length === 1 ? "falta" : "faltan"} pagar ${data.length} fijo${data.length === 1 ? "" : "s"}`;
   $("pendientes-bajada").textContent = formatearPesos(data.reduce((t, f) => t + Number(f.monto_ars), 0)) +
@@ -379,5 +387,25 @@ $("form-ajustar").addEventListener("submit", async (e) => {
   boton.disabled = false;
   if (error) return mensajeAjustar("No se guardó: " + error.message, "error");
   await abrirInicio();
-  mensajeAjustar(`Listo: ahora el ciclo arranca con ${saldo < 0 ? "una deuda de " + formatearPesos(-saldo) : formatearPesos(saldo)} y En la cuenta da ${formatearPesos(tengo)}.`, "ok");
+  mensajeAjustar(`Listo: ahora el ciclo arranca con ${saldo < 0 ? "una deuda de " + formatearPesos(-saldo) : formatearPesos(saldo)} y Tengo da ${formatearPesos(tengo)}.`, "ok");
 });
+
+// ------------------------------------------------------------- versión 10: por día
+
+// "$30.862 por día · faltan 24 días para cobrar" (solo el ciclo en curso)
+function mostrarPorDia(x) {
+  const b = $("inicio-por-dia");
+  const dd = $("dd-por-dia");
+  $("etiqueta-podes").textContent = x.en_curso ? "Podés gastar" : "Te quedó";
+  if (!x.en_curso || x.por_dia === null || x.por_dia === undefined) { b.hidden = true; dd.hidden = true; return; }
+  const dias = Number(x.dias_restantes);
+  const porDia = Number(x.por_dia);
+  b.textContent = porDia < 0
+    ? `Te pasaste: ${formatearPesos(-Number(x.podes_gastar))} de más`
+    : `${formatearPesos(porDia)} por día`;
+  b.classList.toggle("negativo", porDia < 0);
+  b.hidden = false;
+  const cobro = x.proximo_cobro ? ` (cobrás cerca del ${fechaCorta(x.proximo_cobro)})` : "";
+  dd.textContent = `÷ ${dias} día${dias === 1 ? "" : "s"} que faltan para cobrar${cobro} = ${formatearPesos(porDia)} por día. Cambia con cada gasto que cargás.`;
+  dd.hidden = false;
+}

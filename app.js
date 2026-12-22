@@ -339,6 +339,7 @@ function actualizarBloqueFijo() {
   const fijo = valorDe("fijo-variable") === "Fijo";
   const cambioAFijo = fijo && $("bloque-fijo").hidden;
   $("bloque-fijo").hidden = !fijo;
+  $("bloque-anticipado").hidden = !fijo;
   // Al pasar de Variable a Fijo, el método se elige de nuevo
   if (cambioAFijo && !editandoId) ponerMetodo("");
   actualizarMetodo();
@@ -446,6 +447,7 @@ $("form-carga").addEventListener("submit", async (e) => {
     fecha_inicio: fechaInicio,
     fecha_fin: fechaFin,
     esencial: $("esencial").checked,
+    pago_anticipado: fv === "Fijo" && $("pago-anticipado").checked, // versión 10
   };
   const { error } = editando
     ? await db.from("movimientos").update(fila).eq("id", editando)
@@ -619,6 +621,7 @@ async function editarMovimiento(id) {
   $("fecha-fin").value = cuota ? m.fecha_fin || "" : "";
   $("cant-cuotas").value = cuota && m.fecha_fin ? mesesEntre(m.fecha_inicio, m.fecha_fin) + 1 : "";
   $("esencial").checked = !!m.esencial;
+  $("pago-anticipado").checked = !!m.pago_anticipado;
   actualizarBloqueFijo();
   actualizarVistaMonto();
   $("boton-guardar").textContent = "Guardar cambios";
@@ -663,6 +666,7 @@ function salirDeEdicion() {
   marcarRadio("modalidad", "Recurrente");
   marcarRadio("monto-es", "cuota");
   $("esencial").checked = false;
+  $("pago-anticipado").checked = false;
   actualizarBloqueFijo();
   actualizarVistaMonto();
   document.querySelectorAll("#lista-ultimos li.elegida").forEach((li) => li.classList.remove("elegida"));
