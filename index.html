@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
   <!-- El ?v= obliga al celu a bajar la versión nueva: subilo en cada cambio -->
-  <link rel="stylesheet" href="estilos.css?v=8.0">
+  <link rel="stylesheet" href="estilos.css?v=9.0">
 </head>
 <body>
 
@@ -177,7 +177,7 @@
       <!-- Versión 8: lo que debería haber en el banco -->
       <div class="dato-cabecera dato-chico" id="dato-en-la-cuenta" hidden>
         <span>En la cuenta <button type="button" class="info" aria-label="Qué es En la cuenta" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Ingresos menos los fijos que ya marcaste como pagados y los variables. Tiene que coincidir con tu banco: si no coincide, te falta cargar algo o marcar un fijo.</span>
+        <span class="globo" hidden>Con lo que arrancaste el ciclo, más los ingresos, menos los fijos que ya marcaste como pagados, los variables y lo que ahorraste. Tiene que coincidir con la suma de tus cuentas: si no coincide, te falta cargar algo o marcar un fijo.</span>
         <strong id="n-en-la-cuenta">…</strong>
       </div>
     </header>
@@ -198,6 +198,8 @@
           </button>
         </div>
       </div>
+      <!-- Versión 9: el ahorro va aparte, no es gasto -->
+      <p class="linea-ahorro" id="inicio-ahorro" hidden></p>
       <div class="numeros secundarios separado">
         <div class="numero">
           <span>Presupuesto planificado <button type="button" class="info" aria-label="Qué es Presupuesto planificado" aria-expanded="false">i</button></span>
@@ -221,12 +223,26 @@
       <summary><h2>De dónde sale el Disponible</h2></summary>
       <div class="contenido">
         <div class="cuenta">
-          <div class="fila"><span>Ingresos</span><strong id="dd-ingresos">…</strong></div>
+          <div class="fila"><span>Arrancaste con</span><strong id="dd-saldo">…</strong></div>
+          <div class="fila"><span>+ Ingresos</span><strong id="dd-ingresos">…</strong></div>
           <div class="fila"><span>− Fijos ya pagados</span><strong id="dd-pagados">…</strong></div>
           <div class="fila"><span>− Variables gastados</span><strong id="dd-variables">…</strong></div>
+          <div class="fila"><span>− Ahorro (variable)</span><strong id="dd-ahorro">…</strong></div>
           <div class="fila total"><span>= En la cuenta</span><strong id="dd-cuenta">…</strong></div>
           <div class="fila falta"><span>− Fijos que faltan pagar</span><strong id="dd-pendientes">…</strong></div>
           <div class="fila total marca"><span>= Disponible</span><strong id="dd-disponible">…</strong></div>
+        </div>
+        <!-- Versión 9: si En la cuenta no coincide con tus cuentas, lo ajustás desde acá -->
+        <div id="bloque-ajustar" hidden>
+          <button type="button" class="boton-chico" id="boton-ajustar">Ajustar con lo que tengo hoy</button>
+          <form id="form-ajustar" class="form-ajustar" hidden>
+            <label>¿Cuánto tenés hoy, sumando todas tus cuentas?
+              <input type="text" id="ajustar-tengo" inputmode="decimal" autocomplete="off" placeholder="Ej: 1.010.000">
+            </label>
+            <p class="ayuda">Bancos, Mercado Pago (reservas incluidas) y dólares pasados a pesos. La app corrige con cuánto arrancaste el ciclo para que En la cuenta dé lo mismo. No toca ningún movimiento.</p>
+            <button type="submit" class="boton-principal">Ajustar</button>
+          </form>
+          <p id="ajustar-mensaje" class="mensaje" aria-live="polite" hidden></p>
         </div>
       </div>
     </details>
@@ -552,8 +568,15 @@
         <p id="ciclo-sueldo-ayuda" class="ayuda ayuda-lista"></p>
       </fieldset>
 
+      <!-- Versión 9: con cuánto arrancás (lo que te quedó del ciclo anterior) -->
+      <label>Con cuánto arrancás
+        <input type="text" id="ciclo-saldo" inputmode="decimal" autocomplete="off" placeholder="Ej: 150.000 o −200.000">
+      </label>
+      <p id="ciclo-saldo-ayuda" class="ayuda ayuda-lista"></p>
+
       <!-- Versión 5: cuánto hay para repartir antes de armar el presupuesto -->
       <section class="reparto" aria-label="Plata para repartir">
+        <div class="fila"><span>Con lo que arrancás</span><strong id="reparto-saldo">…</strong></div>
         <div class="fila"><span id="reparto-ingresos-etiqueta">Ingresos del ciclo</span><strong id="reparto-ingresos">…</strong></div>
         <div class="fila"><span>Fijos del ciclo</span><strong id="reparto-fijos">…</strong></div>
         <details class="ver-fijos">
@@ -739,18 +762,18 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=8.0"></script>
-  <script src="montos.js?v=8.0"></script>
-  <script src="app.js?v=8.0"></script>
-  <script src="ciclo.js?v=8.0"></script>
-  <script src="fijos.js?v=8.0"></script>
-  <script src="categorias.js?v=8.0"></script>
-  <script src="inicio.js?v=8.0"></script>
-  <script src="semanal.js?v=8.0"></script>
-  <script src="cuotas.js?v=8.0"></script>
-  <script src="dona.js?v=8.0"></script>
-  <script src="analisis.js?v=8.0"></script>
-  <script src="analista.js?v=8.0"></script>
-  <script src="pagos.js?v=8.0"></script>
+  <script src="config.js?v=9.0"></script>
+  <script src="montos.js?v=9.0"></script>
+  <script src="app.js?v=9.0"></script>
+  <script src="ciclo.js?v=9.0"></script>
+  <script src="fijos.js?v=9.0"></script>
+  <script src="categorias.js?v=9.0"></script>
+  <script src="inicio.js?v=9.0"></script>
+  <script src="semanal.js?v=9.0"></script>
+  <script src="cuotas.js?v=9.0"></script>
+  <script src="dona.js?v=9.0"></script>
+  <script src="analisis.js?v=9.0"></script>
+  <script src="analista.js?v=9.0"></script>
+  <script src="pagos.js?v=9.0"></script>
 </body>
 </html>

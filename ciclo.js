@@ -17,6 +17,7 @@ let cicloEnForm = null;   // NUEVO, el nombre del ciclo que corregís, o null (c
 let movsReparto = [];     // fijos e ingresos, para calcular lo disponible
 let cambiosReparto = [];  // cambios de monto de esos fijos
 let ultimoSueldo = null;  // versión 8: el último ingreso "Sueldo…", para precargar el del ciclo nuevo
+let enLaCuenta = {};      // versión 9: ciclo → en_la_cuenta, para proponer con cuánto arrancás
 
 function fechaCorta(iso) {
   if (!iso) return "";
@@ -29,6 +30,18 @@ function nombreSugerido(iso) {
   if (!iso) return "";
   const mes = new Date(iso + "T12:00:00").toLocaleString("es-AR", { month: "long" });
   return "Ciclo " + mes.charAt(0).toUpperCase() + mes.slice(1) + " " + iso.slice(0, 4);
+}
+
+// Versión 9: con cuánto arrancás. Acepta 0 y negativos ("-200.000" si arrancás debiendo).
+// Vacío → undefined (queda sin saldo, cuenta como cero). No se entiende → null.
+function leerSaldo(texto) {
+  let t = String(texto || "").trim();
+  if (t === "") return undefined;
+  const negativo = /^[-−]/.test(t);
+  if (negativo) t = t.slice(1).trim();
+  const n = leerPresupuesto(t);
+  if (n === null || n === undefined) return null;
+  return negativo ? -n : n;
 }
 
 // Como leerMonto, pero acepta 0 (un presupuesto puede ser cero)
@@ -59,6 +72,10 @@ async function abrirCiclo() {
       .or("fijo_variable.eq.Fijo,tipo.eq.Ingreso"),
     db.from("cambios_monto").select("*"),
   ]);
+  // Versión 9: lo que quedó en la cuenta en cada ciclo (para proponer el saldo del nuevo)
+  const res = await db.from("resumen_ciclo").select("ciclo, en_la_cuenta");
+  enLaCuenta = {};
+  if (!res.error) res.data.forEach((r) => { enLaCuenta[r.ciclo] = Number(r.en_la_cuenta); });
   if (c.error || cat.error || pres.error) {
     cicloEnForm = null;
     $("form-ciclo").hidden = true;
@@ -151,6 +168,14 @@ function prepararFormulario() {
     nombreTocado = false;
     $("ciclo-nombre").value = nombreSugerido(hoy());
     $("ciclo-cotizacion").value = "";
+    // Versión 9: te propone lo que te quedó en el ciclo anterior; vos lo confirmás o lo corregís
+    const ant = ciclos[0];
+    const quedo = ant && enLaCuenta[ant.nombre] !== undefined ? Math.round(enLaCuenta[ant.nombre]) : null;
+    $("ciclo-saldo").value = quedo === null ? "" : formatearNumero(quedo);
+    $("ciclo-saldo-ayuda").textContent = quedo === null
+      ? "Lo que tenías en todas tus cuentas antes de cobrar. Si arrancás debiendo, ponele un menos adelante (−200.000)."
+      : `Según la app, del ciclo anterior te ${quedo < 0 ? "quedó una deuda de " + formatearPesos(-quedo) : "quedaron " + formatearPesos(quedo)}. ` +
+        "Fijate en tus cuentas antes de cobrar y corregilo si no coincide. Si arrancás debiendo, ponele un menos adelante (−200.000).";
     origen = ciclos[0];  // el más reciente: el presupuesto se copia de ahí
     $("presupuesto-origen").textContent = origen
       ? `Copiado de ${etiquetaCiclo(origen.nombre, origen.fecha_inicio)}. Cambiá lo que necesites.`
@@ -159,6 +184,8 @@ function prepararFormulario() {
     origen = ciclos.find((x) => x.nombre === cicloEnForm);
     $("ciclo-form-titulo").textContent = "Corregir " + etiquetaCiclo(origen.nombre, origen.fecha_inicio);
     $("ciclo-cotizacion").value = formatearNumero(Number(origen.cotizacion));
+    $("ciclo-saldo").value = origen.saldo_inicial === null || origen.saldo_inicial === undefined ? "" : formatearNumero(Number(origen.saldo_inicial));
+    $("ciclo-saldo-ayuda").textContent = "Lo que tenías en todas tus cuentas antes de cobrar este ciclo. Vacío cuenta como cero. Si arrancaste debiendo, ponele un menos adelante.";
     $("presupuesto-origen").textContent = "";
   }
 
@@ -273,7 +300,13 @@ function actualizarReparto(totalPresupuesto) {
   if (!escrita && r.listaFijos.some((x) => x.m.divisa === "USD"))
     avisos.push("Los fijos en dólares usan el dólar del último ciclo hasta que escribas la cotización.");
 
-  const disponible = ingresos - r.fijos;
+  // Versión 9: con lo que arrancás también se reparte (o se descuenta, si es deuda)
+  const saldoLeido = leerSaldo($("ciclo-saldo").value);
+  const saldo = typeof saldoLeido === "number" ? saldoLeido : 0;
+  $("ciclo-saldo").classList.toggle("invalido", saldoLeido === null);
+  const disponible = saldo + ingresos - r.fijos;
+  $("reparto-saldo").textContent = (saldo < 0 ? "−" : "") + formatearPesos(Math.abs(saldo));
+  $("reparto-saldo").className = saldo < -0.5 ? "negativo" : "";
   $("reparto-ingresos").textContent = formatearPesos(ingresos);
   $("reparto-fijos").textContent = "−" + formatearPesos(r.fijos);
   $("reparto-disponible").textContent = formatearPesos(disponible);
@@ -322,6 +355,7 @@ $("ciclo-fecha").addEventListener("change", () => {
   actualizarTotal();
 });
 $("ciclo-cotizacion").addEventListener("input", actualizarTotal);
+$("ciclo-saldo").addEventListener("input", actualizarTotal);
 
 $("form-ciclo").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -343,6 +377,9 @@ $("form-ciclo").addEventListener("submit", async (e) => {
   const textoSueldo = esNuevo ? $("ciclo-sueldo").value.trim() : "";
   const sueldo = textoSueldo ? leerMonto(textoSueldo) : null;
   if (textoSueldo && sueldo === null) return mensajeCiclo("No entiendo el monto del sueldo.", "error");
+  const saldoLeido = leerSaldo($("ciclo-saldo").value);
+  if (saldoLeido === null) return mensajeCiclo("No entiendo con cuánto arrancás. Escribilo como 150.000 o −200.000.", "error");
+  const saldo_inicial = saldoLeido === undefined ? null : saldoLeido;
 
   const filas = [];
   const vacias = [];
@@ -357,8 +394,8 @@ $("form-ciclo").addEventListener("submit", async (e) => {
   try {
     // 1. El ciclo
     const r1 = esNuevo
-      ? await db.from("ciclos").insert({ nombre, fecha_inicio: fecha, cotizacion })
-      : await db.from("ciclos").update({ cotizacion }).eq("nombre", nombre);
+      ? await db.from("ciclos").insert({ nombre, fecha_inicio: fecha, cotizacion, saldo_inicial })
+      : await db.from("ciclos").update({ cotizacion, saldo_inicial }).eq("nombre", nombre);
     if (r1.error) return mensajeCiclo("No se guardó el ciclo: " + r1.error.message, "error");
 
     // 2. El presupuesto: los montos cargados se guardan, los vacíos se borran

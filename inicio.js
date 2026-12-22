@@ -70,6 +70,7 @@ async function mostrarCiclo() {
   ponerNumero("n-si-o-si", x.presupuesto_si_o_si, "Sin presupuesto");
   ponerNumero("n-libre", x.libre_para_gastar, "Sin presupuesto");
   ponerNumero("n-me-queda", x.me_queda);
+  mostrarAhorro(x);
   mostrarPagadoYPendiente(x);
   if (Number(x.ingresos) === 0) mensajeInicio("Todavía no hay ingresos cargados en este ciclo.");
   else mensajeInicio("");
@@ -247,7 +248,7 @@ async function cargarGastado(bajar) {
   if (bajar) $("bloque-gastado").scrollIntoView({ behavior: "smooth", block: "start" });
   const { data, error } = await db.from("movimientos_por_ciclo")
     .select("id, detalle, categoria, fijo_variable, modalidad, fecha_inicio, fecha_fin, ciclo_inicio, monto, divisa, monto_ars")
-    .eq("ciclo", ciclo).eq("tipo", "Gasto");
+    .eq("ciclo", ciclo).eq("tipo", "Gasto").eq("es_ahorro", false); // versión 9: el ahorro no es gasto
   if (ciclo !== cicloInicio) return;
   if (error) { $("lista-gastado").innerHTML = '<li class="vacio">No pude leer los gastos.</li>'; return; }
   gastadoCiclo = data.map((m) => {
@@ -312,9 +313,15 @@ async function mostrarPagadoYPendiente(x) {
   $("aviso-pendientes").hidden = true;
   if (!marca) return;
   ponerNumero("n-en-la-cuenta", x.en_la_cuenta);
+  ponerNumero("dd-saldo", x.saldo_inicial);
   ponerNumero("dd-ingresos", x.ingresos);
   ponerNumero("dd-pagados", x.fijos_pagados);
   ponerNumero("dd-variables", x.gastos_variables);
+  ponerNumero("dd-ahorro", x.ahorro_variable);
+  // El ajuste es solo para el ciclo en curso
+  $("bloque-ajustar").hidden = !x.en_curso;
+  $("form-ajustar").hidden = true;
+  $("ajustar-mensaje").hidden = true;
   ponerNumero("dd-cuenta", x.en_la_cuenta);
   ponerNumero("dd-pendientes", x.fijos_pendientes);
   ponerNumero("dd-disponible", x.me_queda);
@@ -331,3 +338,46 @@ async function mostrarPagadoYPendiente(x) {
   $("aviso-pendientes").classList.toggle("con-atrasados", atrasados > 0);
   $("aviso-pendientes").hidden = !x.en_curso;
 }
+
+// ------------------------------------------------------------- versión 9: ahorro y saldo
+
+// "Ahorraste $X": el ahorro no cuenta como gasto, pero sí salió de la cuenta
+function mostrarAhorro(x) {
+  const p = $("inicio-ahorro");
+  const ahorro = Number(x.ahorro || 0);
+  p.hidden = ahorro <= 0;
+  if (ahorro > 0) p.textContent = `${conEmoji("Ahorro")}: ahorraste ${formatearPesos(ahorro)} este ciclo. No cuenta como gasto.`;
+}
+
+function mensajeAjustar(texto, tipo) {
+  const p = $("ajustar-mensaje");
+  p.textContent = texto;
+  p.className = "mensaje " + (tipo || "");
+  p.hidden = !texto;
+}
+
+$("boton-ajustar").addEventListener("click", () => {
+  const f = $("form-ajustar");
+  f.hidden = !f.hidden;
+  mensajeAjustar("");
+  if (!f.hidden) { $("ajustar-tengo").value = ""; $("ajustar-tengo").focus(); }
+});
+
+// Lo que tenés hoy = saldo inicial + (todo lo demás del ciclo).
+// Entonces el saldo inicial correcto es lo que tenés menos todo lo demás.
+$("form-ajustar").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const x = resumenes.find((r) => r.ciclo === cicloInicio);
+  if (!x || !x.en_curso) return;
+  const tengo = leerMonto($("ajustar-tengo").value);
+  if (tengo === null) return mensajeAjustar("No entiendo el monto. Escribilo como 1.010.000.", "error");
+  const resto = Number(x.en_la_cuenta) - Number(x.saldo_inicial || 0);
+  const saldo = Math.round((tengo - resto) * 100) / 100;
+  const boton = $("form-ajustar").querySelector("button[type=submit]");
+  boton.disabled = true;
+  const { error } = await db.from("ciclos").update({ saldo_inicial: saldo }).eq("nombre", x.ciclo);
+  boton.disabled = false;
+  if (error) return mensajeAjustar("No se guardó: " + error.message, "error");
+  await abrirInicio();
+  mensajeAjustar(`Listo: ahora el ciclo arranca con ${saldo < 0 ? "una deuda de " + formatearPesos(-saldo) : formatearPesos(saldo)} y En la cuenta da ${formatearPesos(tengo)}.`, "ok");
+});

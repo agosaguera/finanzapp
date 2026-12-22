@@ -133,7 +133,7 @@ async function mostrarGastosElegidos() {
   const { data, error } = await db.from("movimientos_por_ciclo")
     .select("id, detalle, categoria, fecha_inicio, monto, divisa, monto_ars")
     .eq("ciclo", ciclo).eq("tipo", "Gasto").eq("fijo_variable", "Variable")
-    .eq("semana", semana).eq("tiene_presupuesto", false)
+    .eq("semana", semana).eq("tiene_presupuesto", false).eq("es_ahorro", false)
     .order("fecha_inicio");
   if (ciclo !== cicloSemanal || semana !== semanaElegida) return;
   if (error) { ul.innerHTML = '<li class="vacio">No pude leer los gastos.</li>'; return; }

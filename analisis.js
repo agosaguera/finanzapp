@@ -47,7 +47,7 @@ async function cargarAnalisis() {
   ["detalle-fijos", "detalle-variables", "detalle-todas"].forEach((id) => { $(id).hidden = true; });
   const { data, error } = await db.from("movimientos_por_ciclo")
     .select("id, detalle, categoria, fijo_variable, modalidad, fecha_inicio, fecha_fin, ciclo_inicio, monto, divisa, monto_ars")
-    .eq("ciclo", ciclo).eq("tipo", "Gasto")
+    .eq("ciclo", ciclo).eq("tipo", "Gasto").eq("es_ahorro", false) // versión 9: el ahorro no es gasto
     .order("monto_ars", { ascending: false });
   if (ciclo !== cicloInicio) return; // cambiaste de ciclo mientras cargaba
   if (error) return mensajeAnalisis("No pude leer los gastos del ciclo.");
