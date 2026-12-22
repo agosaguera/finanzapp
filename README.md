@@ -15,6 +15,8 @@ App personal de finanzas para usar desde el celu. Reemplaza a Google Forms + Goo
 - `index.html`: las pantallas (login, carga y ciclo) y el menú de abajo.
 - `app.js`: login, menú y carga de movimientos.
 - `movimientos.js`: pantalla Movimientos (versión 11): la lista del ciclo con buscador y filtros.
+- `analisis.js`: pantalla Análisis (versión 12, junta el Dashboard y el Analista): dónde se va la plata, qué mejorar, qué presupuestar y hábitos.
+- `cuotas.js`: pantalla Cuotas que te quedan (versión 12: este mes, % del sueldo y mes a mes).
 - `ciclo.js`: pantalla de ciclo: ciclo nuevo cuando cobrás y corrección de cotización o presupuesto.
 - `montos.js`: lee los montos escritos a mano (6,99 · 1.500 · 45.000,50) sin confundir decimales con miles.
 - `estilos.css`: colores y tamaños, con modo oscuro.

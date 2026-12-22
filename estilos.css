@@ -1009,3 +1009,60 @@ span.circulo { display: inline-flex; align-items: center; justify-content: cente
 .chips-cat label { flex-direction: row; justify-content: center; gap: 0; }
 .filtros label { padding: 8px 12px; font-size: 0.85rem; }
 .filtros { gap: 6px; }
+
+/* ===================================================================
+   Versión 12: Análisis (Dashboard + Analista en una) y Cuotas más simple
+   =================================================================== */
+.an-fv { display: flex; flex-direction: column; gap: 8px; }
+.an-fv-leyenda { display: flex; justify-content: space-between; gap: 12px; font-size: 0.85rem; color: var(--suave); }
+.an-fv-leyenda span { display: flex; flex-direction: column; gap: 2px; }
+.an-fv-leyenda span:last-child { text-align: right; align-items: flex-end; }
+.an-fv-leyenda b { color: var(--texto); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.an-fv-leyenda .punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+.an-fv-leyenda .punto.fijo { background: var(--marca); }
+.an-fv-leyenda .punto.variable { background: var(--variable); }
+
+.an-cats li[data-categoria] { display: flex; flex-direction: column; align-items: stretch; gap: 5px; cursor: pointer; }
+.an-cats li[data-categoria] .fila { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; }
+.an-cats li[data-categoria] small { font-size: 0.8rem; color: var(--suave); }
+.an-cats li[data-categoria] small.sube { color: var(--amarillo-tinta); font-weight: 700; }
+.an-cats li[data-categoria] small.baja { color: var(--verde-tinta); font-weight: 700; }
+.an-cats li[data-categoria]:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; border-radius: 8px; }
+.an-cats li.elegida .nombre-cat { color: var(--marca); }
+.barra-cat { height: 8px; border-radius: 4px; background: var(--campo); overflow: hidden; }
+.barra-cat div { height: 100%; border-radius: 4px; background: var(--serie-1); }
+.an-cats li.an-detalle { display: block; border-top: 0; padding: 0 0 8px; }
+.an-detalle ul { list-style: none; margin: 0; padding: 8px 12px; background: var(--marca-suave); border-radius: 14px; }
+.an-detalle li { display: flex; gap: 10px; justify-content: space-between; padding: 6px 0; font-size: 0.88rem; }
+.an-detalle li small { color: var(--suave); }
+#an-ver-todas { align-self: flex-start; margin-top: 4px; }
+
+.an-tips { display: flex; flex-direction: column; gap: 10px; }
+.an-tips li.an-tip { align-items: flex-start; gap: 12px; padding: 12px 14px; border: 0; border-radius: 16px; }
+.an-tip.amarillo { background: var(--amarillo-fondo); }
+.an-tip.amarillo strong { color: var(--amarillo-tinta); }
+.an-tip.verde { background: var(--verde-fondo); }
+.an-tip.verde strong { color: var(--verde-tinta); }
+.an-tip .icono { font-size: 1.35rem; line-height: 1.2; }
+.an-tip .crece { display: flex; flex-direction: column; gap: 2px; }
+.an-tips .an-tip strong { white-space: normal; overflow: visible; font-weight: 700; }
+.an-tip small { font-size: 0.82rem; color: var(--texto); opacity: 0.85; }
+
+.an-presupuestar { display: flex; flex-direction: column; gap: 12px; }
+.an-grupo { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--borde); border-radius: 16px; }
+.an-grupo .fila { display: flex; justify-content: space-between; gap: 10px; }
+.an-grupo small { font-size: 0.85rem; color: var(--suave); }
+.an-grupo .boton-chico { align-self: flex-start; min-height: 36px; padding: 0 14px; margin-top: 4px; }
+.an-resto { margin: 0; padding-top: 12px; border-top: 1px solid var(--borde); }
+
+.an-habitos li { gap: 8px; border-top: 0; padding: 4px 0; font-size: 0.92rem; }
+
+/* Cuotas */
+.cuotas-arriba { display: flex; flex-direction: column; gap: 6px; }
+.cuotas-arriba .mini { text-transform: none; letter-spacing: 0; font-size: 0.82rem; font-weight: 700; }
+.cuotas-arriba .grande { font-size: 2.1rem; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.zona { align-self: flex-start; border-radius: 999px; padding: 4px 12px; font-size: 0.82rem; font-weight: 800; }
+.zona.verde { background: var(--verde-fondo); color: var(--verde-tinta); }
+.zona.amarillo { background: var(--amarillo-fondo); color: var(--amarillo-tinta); }
+.zona.rojo { background: var(--rojo-fondo); color: var(--rojo-tinta); }
+.cuotas-quedan { margin: 8px 0 0; font-size: 0.92rem; }

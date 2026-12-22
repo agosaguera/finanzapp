@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
   <!-- El ?v= obliga al celu a bajar la versión nueva: subilo en cada cambio -->
-  <link rel="stylesheet" href="estilos.css?v=11.0">
+  <link rel="stylesheet" href="estilos.css?v=12.0">
 </head>
 <body>
 
@@ -258,102 +258,43 @@
     </section>
   </main>
 
-  <!-- Dashboard (antes "En qué se va la plata"): se abre desde Inicio o el menú, con el mismo ciclo -->
+  <!-- Versión 12: Análisis. Junta el Dashboard y el Analista y responde tres preguntas:
+       dónde se te va la plata, qué podés mejorar y qué deberías presupuestar. -->
   <main id="pantalla-analisis" class="pantalla" hidden>
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
-      <h1>Dashboard</h1>
+      <h1>Análisis</h1>
       <label class="selector-ciclo"><span class="oculto">Ciclo</span>
         <select id="analisis-ciclo"></select>
       </label>
+      <p class="bajada" id="analisis-bajada"></p>
     </header>
 
     <p id="analisis-mensaje" class="mensaje error" hidden></p>
 
-    <!-- Versión 6, paso 2: el Dashboard son donas que se tocan -->
     <section class="tarjeta sobre-cabecera">
-      <h2>Fijos y variables</h2>
-      <div class="grafico-dona">
-        <div id="dona-fv" class="dona-svg"></div>
-        <ul id="leyenda-fv" class="leyenda-lista"></ul>
-      </div>
+      <h2>¿Dónde se te va la plata?</h2>
+      <div id="an-fv" class="an-fv"></div>
+      <p class="ayuda ayuda-lista">Tus variables más grandes:</p>
+      <ul id="an-cats" class="lista an-cats"></ul>
+      <button type="button" class="enlace" id="an-ver-todas" hidden>Ver todas las categorías ›</button>
     </section>
 
     <section class="tarjeta">
-      <h2>Fijos por categoría</h2>
-      <p class="ayuda ayuda-lista">Tocá una categoría para ver sus fijos.</p>
-      <div class="grafico-dona">
-        <div id="dona-fijos" class="dona-svg"></div>
-        <ul id="leyenda-fijos" class="leyenda-lista tocable"></ul>
-      </div>
-      <div id="detalle-fijos" class="detalle-dona" hidden></div>
+      <h2>¿Qué podés mejorar?</h2>
+      <ul id="an-mejorar" class="lista an-tips"></ul>
     </section>
 
-    <section class="tarjeta">
-      <h2>Variables por categoría</h2>
-      <p class="ayuda ayuda-lista">Tocá una categoría para ver sus gastos.</p>
-      <div class="grafico-dona">
-        <div id="dona-variables" class="dona-svg"></div>
-        <ul id="leyenda-variables" class="leyenda-lista tocable"></ul>
-      </div>
-      <div id="detalle-variables" class="detalle-dona" hidden></div>
-    </section>
-
-    <details class="tarjeta acordeon">
-      <summary><h2>Todas las categorías</h2></summary>
-      <div class="contenido">
-        <p class="ayuda ayuda-lista">Fijos y variables juntos. El % es sobre tus ingresos del ciclo. Tocá una para ver sus gastos.</p>
-        <ul id="lista-todas" class="lista categorias tocable"></ul>
-        <div id="detalle-todas" class="detalle-dona" hidden></div>
-      </div>
-    </details>
-  </main>
-
-  <!-- Versión 6, paso 4: el analista (sin IA): alertas, hábitos y simulador de metas -->
-  <main id="pantalla-analista" class="pantalla" hidden>
-    <header class="cabecera">
-      <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
-      <h1>Analista</h1>
-      <p class="bajada">Mira tus movimientos y te dice cómo venís, qué se repite y cómo llegar a una meta.</p>
-    </header>
-
-    <p id="analista-mensaje" class="mensaje error" hidden></p>
-
-    <section class="tarjeta sobre-cabecera">
-      <h2>Cómo venís este ciclo</h2>
-      <ul id="analista-alertas" class="lista alertas"></ul>
+    <section class="tarjeta" id="bloque-presupuestar" hidden>
+      <h2>¿Qué deberías presupuestar?</h2>
+      <p class="ayuda ayuda-lista" id="an-extras-intro"></p>
+      <div id="an-presupuestar" class="an-presupuestar"></div>
     </section>
 
     <section class="tarjeta">
       <h2>Tus hábitos</h2>
-      <p class="ayuda ayuda-lista" id="analista-habitos-ayuda">De tus últimos 3 ciclos cerrados.</p>
-      <ul id="analista-habitos" class="lista alertas"></ul>
+      <ul id="an-habitos" class="lista an-habitos"></ul>
     </section>
-
-    <form id="form-meta" class="tarjeta" novalidate>
-      <h2>Simulador de metas</h2>
-      <p class="ayuda ayuda-lista">Hace la cuenta y no guarda nada. Si cargás tus ahorros como gasto variable en "Ahorro" con el nombre de la meta en el detalle (por ejemplo, "Ahorro moto"), los suma solo.</p>
-      <label>Qué querés comprar
-        <input type="text" id="meta-nombre" autocomplete="off" placeholder="Ej: moto">
-      </label>
-      <div class="dos-columnas">
-        <label>Cuánto sale
-          <input type="text" id="meta-precio" inputmode="decimal" autocomplete="off" placeholder="Ej: 3.000.000">
-        </label>
-        <label>Para cuándo
-          <input type="month" id="meta-fecha">
-        </label>
-      </div>
-      <div class="dos-columnas">
-        <label>Puedo ahorrar por mes <small>(opcional)</small>
-          <input type="text" id="meta-por-mes" inputmode="decimal" autocomplete="off" placeholder="Ej: 200.000">
-        </label>
-        <label>En cuántas cuotas <small>(opcional)</small>
-          <input type="text" id="meta-cuotas" inputmode="numeric" autocomplete="off" placeholder="Ej: 12">
-        </label>
-      </div>
-      <div id="meta-resultado" class="meta-resultado" aria-live="polite" hidden></div>
-    </form>
   </main>
 
   <!-- Versión 11: Movimientos. La lista que antes estaba abajo de Cargar, con buscador y filtros. -->
@@ -384,63 +325,22 @@
     <header class="cabecera">
       <button type="button" class="volver" data-pantalla="ciclo" aria-label="Volver a Presupuesto">‹</button>
       <h1>Cuotas que te quedan</h1>
-      <p class="bajada">Tus compras en cuotas, mes a mes.</p>
     </header>
 
     <p id="cuotas-mensaje" class="mensaje error" hidden></p>
 
-    <!-- Versión 7: Cuotas pasa a ser Tarjeta. Arriba, lo que pagás este mes con tarjeta. -->
-    <section class="tarjeta" hidden>
-      <div class="numero destacado">
-        <span>Total con tarjeta este mes <button type="button" class="info" aria-label="Qué es Total con tarjeta" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Suscripciones (fijos recurrentes) más las cuotas de este ciclo, pagadas con cualquier tarjeta.</span>
-        <strong id="n-tarjeta-total">…</strong>
-      </div>
-      <div class="numeros separado">
-        <div class="numero">
-          <span>Suscripciones</span>
-          <strong id="n-tarjeta-subs">…</strong>
-        </div>
-        <div class="numero">
-          <span>Cuotas</span>
-          <strong id="n-tarjeta-cuotas">…</strong>
-        </div>
-      </div>
-    </section>
-
-    <div id="por-metodo" hidden></div>
-
-    <section class="tarjeta sobre-cabecera">
-      <div class="numeros">
-        <div class="numero">
-          <span>Te falta pagar en cuotas <button type="button" class="info" aria-label="Qué es lo que falta pagar en cuotas" aria-expanded="false">i</button></span>
-          <span class="globo" hidden>Todo lo que te falta pagar de tus cuotas, desde este mes hasta la última. Tocá el número para ver cada una.</span>
-          <button type="button" class="numero-boton" id="boton-comprometido" aria-controls="bloque-tus-cuotas" aria-expanded="false">
-            <strong id="n-falta-cuotas">…</strong><span class="ver" aria-hidden="true">Ver ›</span>
-          </button>
-        </div>
-        <div class="numero">
-          <span>Margen para cuotas nuevas <button type="button" class="info" aria-label="Qué es el margen" aria-expanded="false">i</button></span>
-          <span class="globo" hidden id="margen-ayuda"></span>
-          <strong id="n-margen">…</strong>
-          <span id="margen-semaforo" class="semaforo"></span>
-        </div>
-      </div>
-      <strong id="n-cuota-mes" hidden></strong>
-    </section>
-
-    <section class="tarjeta" id="bloque-tus-cuotas" hidden>
-      <div class="barra">
-        <h2>Tus cuotas</h2>
-        <button type="button" class="boton-chico" id="boton-cerrar-cuotas">Cerrar</button>
-      </div>
-      <ul id="lista-cuotas" class="lista cuotas"></ul>
+    <!-- Versión 12: arriba, cuánto pagás en cuotas este mes y cuánto te queda en total -->
+    <section class="tarjeta sobre-cabecera cuotas-arriba">
+      <span class="mini">Este mes pagás en cuotas</span>
+      <strong id="n-cuota-mes" class="grande">…</strong>
+      <span id="cuotas-zona" class="zona" hidden></span>
+      <p id="cuotas-quedan" class="cuotas-quedan"></p>
     </section>
 
     <section class="tarjeta">
-      <h2>Gasto mensual en cuotas</h2>
+      <h2>Mes a mes</h2>
       <p class="ayuda ayuda-lista">Tocá un mes para ver qué cuotas pagás.</p>
-      <div id="columnas-cuotas" class="columnas" role="group" aria-label="Gasto mensual en cuotas"></div>
+      <div id="columnas-cuotas" class="columnas" role="group" aria-label="Lo que pagás en cuotas, mes a mes"></div>
       <div id="detalle-mes" class="detalle-dona" hidden></div>
     </section>
   </main>
@@ -699,8 +599,7 @@
       <button type="button" data-pantalla="pagos"><i aria-hidden="true">✅</i>Fijos</button>
       <button type="button" data-pantalla="movimientos"><i aria-hidden="true">📋</i>Movimientos</button>
       <p class="grupo">Mirar</p>
-      <button type="button" data-pantalla="analisis"><i aria-hidden="true">🍩</i>Dashboard</button>
-      <button type="button" data-pantalla="analista"><i aria-hidden="true">🔎</i>Analista</button>
+      <button type="button" data-pantalla="analisis"><i aria-hidden="true">🔎</i>Análisis</button>
       <p class="grupo">Ordenar</p>
       <button type="button" data-pantalla="ciclo"><i aria-hidden="true">🔄</i>Presupuesto</button>
       <button id="boton-salir" type="button" class="salir"><i aria-hidden="true">👋</i>Salir</button>
@@ -708,18 +607,17 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=11.0"></script>
-  <script src="montos.js?v=11.0"></script>
-  <script src="app.js?v=11.0"></script>
-  <script src="ciclo.js?v=11.0"></script>
-  <script src="fijos.js?v=11.0"></script>
-  <script src="categorias.js?v=11.0"></script>
-  <script src="inicio.js?v=11.0"></script>
-  <script src="movimientos.js?v=11.0"></script>
-  <script src="cuotas.js?v=11.0"></script>
-  <script src="dona.js?v=11.0"></script>
-  <script src="analisis.js?v=11.0"></script>
-  <script src="analista.js?v=11.0"></script>
-  <script src="pagos.js?v=11.0"></script>
+  <script src="config.js?v=12.0"></script>
+  <script src="montos.js?v=12.0"></script>
+  <script src="app.js?v=12.0"></script>
+  <script src="ciclo.js?v=12.0"></script>
+  <script src="fijos.js?v=12.0"></script>
+  <script src="categorias.js?v=12.0"></script>
+  <script src="inicio.js?v=12.0"></script>
+  <script src="movimientos.js?v=12.0"></script>
+  <script src="cuotas.js?v=12.0"></script>
+  <script src="dona.js?v=12.0"></script>
+  <script src="analisis.js?v=12.0"></script>
+  <script src="pagos.js?v=12.0"></script>
 </body>
 </html>
