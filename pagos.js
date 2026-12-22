@@ -14,6 +14,7 @@
 let pagosCiclo = null;   // el ciclo en curso (de ciclos_con_fin)
 let pagosFijos = [];     // filas de fijos_del_ciclo: las del ciclo en curso y los atrasados
 let pagoEditando = null; // "movimiento_id|ciclo" de la fila con el monto abierto
+let anticipados = [];    // versión 10: compromisos_anticipados (lo que pagás antes de cobrar)
 
 function mensajePagos(texto, tipo) {
   const p = $("pagos-mensaje");
@@ -43,10 +44,14 @@ async function abrirPagos() {
 }
 
 async function leerPagos() {
-  const r = await db.from("fijos_del_ciclo").select("*")
-    .or(`ciclo.eq."${pagosCiclo.nombre}",estado.eq.Pendiente`)
-    .lte("ciclo_inicio", pagosCiclo.fecha_inicio)
-    .order("detalle");
+  const [r, a] = await Promise.all([
+    db.from("fijos_del_ciclo").select("*")
+      .or(`ciclo.eq."${pagosCiclo.nombre}",estado.eq.Pendiente`)
+      .lte("ciclo_inicio", pagosCiclo.fecha_inicio)
+      .order("detalle"),
+    db.from("compromisos_anticipados").select("*").order("detalle"),
+  ]);
+  anticipados = a.error ? [] : a.data;
   if (r.error) {
     $("pagos-contenido").innerHTML = "";
     return mensajePagos("No pude leer tus fijos. ¿Corriste sql/9-fijos-a-marcar.sql en Supabase?", "error");
@@ -71,6 +76,16 @@ function montoDe(f) {
 
 function filaPago(f, atrasado) {
   const pagado = f.estado === "Pagado";
+  // Versión 10: ya lo pagaste antes de cobrar (en el ciclo anterior): solo se muestra
+  if (f.anticipado) return `
+    <li class="pago pagado">
+      <span class="circulo" aria-hidden="true">✓</span>
+      <div class="crece">
+        <strong>${escapar(f.detalle)}</strong>
+        <small>Pagado el ${fechaCorta(f.fecha_pago)}</small>
+      </div>
+      <span class="importe">${formatearPesos(montoDe(f))}</span>
+    </li>`;
   const clave = clavePago(f);
   const sub = pagado ? `Pagado el ${fechaCorta(f.fecha_pago)}` +
       (Number(f.monto_pagado) !== Number(f.monto) ? ` · ${formatearMonto(Number(f.monto_pagado), f.divisa)}` : "")
@@ -110,13 +125,28 @@ function filaPago(f, atrasado) {
   return html;
 }
 
+// Versión 10: un cargo del próximo resumen que pagás antes de cobrar
+function filaProximo(f) {
+  const pagado = f.estado === "Pagado";
+  return `
+    <li class="pago ${pagado ? "pagado" : ""}" data-anticipado="${f.movimiento_id}">
+      <button type="button" class="circulo" data-accion="alternar-anticipado"
+        aria-label="${pagado ? "Desmarcar" : "Marcar como pagado"}: ${escapar(f.detalle)}" aria-pressed="${pagado}">${pagado ? "✓" : ""}</button>
+      <div class="crece">
+        <strong>${escapar(f.detalle)}</strong>
+        <small>${pagado ? `Pagado el ${fechaCorta(f.fecha_pago)}` : "Pendiente"}${f.divisa === "USD" ? " · " + formatearMonto(Number(f.monto), "USD") : ""}</small>
+      </div>
+      <span class="importe">${formatearPesos(Number(pagado ? f.monto_pagado_ars : f.monto_ars))}</span>
+    </li>`;
+}
+
 function dibujarPagos() {
   const del = pagosFijos.filter((f) => f.ciclo === pagosCiclo.nombre && f.estado !== "Descartado");
   const atrasados = pagosFijos.filter((f) => f.ciclo !== pagosCiclo.nombre && f.estado === "Pendiente");
 
   // Cabecera: cuánto falta (atrasados incluidos) y la barra de lo pagado
-  const falta = [...del, ...atrasados].filter((f) => f.estado === "Pendiente").reduce((t, f) => t + Number(f.monto_ars), 0);
-  const pagado = del.filter((f) => f.estado === "Pagado").reduce((t, f) => t + Number(f.monto_pagado_ars), 0);
+  const falta = [...del, ...atrasados, ...anticipados].filter((f) => f.estado === "Pendiente").reduce((t, f) => t + Number(f.monto_ars), 0);
+  const pagado = [...del, ...anticipados].filter((f) => f.estado === "Pagado").reduce((t, f) => t + Number(f.monto_pagado_ars), 0);
   ponerNumero("n-falta-pagar", falta);
   $("pagos-bajada").textContent = `Pagado ${formatearPesos(pagado)} · ${etiquetaCiclo(pagosCiclo.nombre, pagosCiclo.fecha_inicio)}`;
   $("barra-pagado").style.width = (pagado + falta > 0 ? Math.round((pagado / (pagado + falta)) * 100) : 0) + "%";
@@ -146,16 +176,20 @@ function dibujarPagos() {
     </section>`);
 
   // Un bloque por tarjeta, con el total del resumen
-  const metodos = [...new Set(del.filter((f) => f.metodo_pago !== "Débito").map((f) => f.metodo_pago))].sort();
+  // Versión 10: los cargos del resumen que vence antes del próximo cobro y pagás
+  // antes de cobrar (dólares y seguro de retiro) van en el bloque de su tarjeta
+  const metodos = [...new Set([...del, ...anticipados].filter((f) => f.metodo_pago !== "Débito").map((f) => f.metodo_pago))].sort();
   metodos.forEach((m) => {
     const lineas = del.filter((f) => f.metodo_pago === m);
+    const delProximo = anticipados.filter((f) => f.metodo_pago === m);
     const pendientes = lineas.filter((f) => f.estado === "Pendiente");
     const total = lineas.reduce((t, f) => t + montoDe(f), 0);
+    if (lineas.length) {
     const todo = !pendientes.length;
     secciones.push(`
     <section class="tarjeta resumen-tarjeta ${todo ? "pagado" : ""}" data-metodo="${escapar(m)}">
       <div class="cabeza-resumen">
-        <div class="crece"><h2>Resumen ${escapar(m)}</h2>
+        <div class="crece"><h2>Resumen ${escapar(m)} de ${escapar(new Date(pagosCiclo.fecha_inicio + "T12:00:00").toLocaleString("es-AR", { month: "long" }))}</h2>
           <small>${todo ? "Pagado" : pendientes.length === lineas.length ? "Pendiente" : `Faltan ${pendientes.length} de ${lineas.length}`} · ${lineas.length} línea${lineas.length === 1 ? "" : "s"}</small></div>
         <strong class="importe">${formatearPesos(total)}</strong>
       </div>
@@ -167,6 +201,21 @@ function dibujarPagos() {
       <button type="button" class="${todo ? "boton-chico boton-ancho" : "boton-principal"}" data-accion="${todo ? "deshacer-resumen" : "pagar-resumen"}">
         ${todo ? "✓ Resumen pagado · Deshacer" : "Pagué el resumen"}</button>
     </section>`);
+    }
+    // El próximo resumen: solo las líneas que pagás antes de cobrar, en su propia tarjeta
+    if (delProximo.length) {
+      const mes = new Date(delProximo[0].mes + "T12:00:00").toLocaleString("es-AR", { month: "long" });
+      const faltan = delProximo.filter((f) => f.estado === "Pendiente").length;
+      secciones.push(`
+    <section class="tarjeta resumen-tarjeta ${faltan ? "" : "pagado"}">
+      <div class="cabeza-resumen">
+        <div class="crece"><h2>Resumen ${escapar(m)} de ${escapar(mes)}</h2>
+          <small>${faltan ? `Faltan ${faltan} de ${delProximo.length}` : "Pagado"} · ${delProximo.length} línea${delProximo.length === 1 ? "" : "s"}</small></div>
+        <strong class="importe">${formatearPesos(delProximo.reduce((t, f) => t + Number(f.estado === "Pagado" ? f.monto_pagado_ars : f.monto_ars), 0))}</strong>
+      </div>
+      <ul class="lista pagos">${delProximo.map(filaProximo).join("")}</ul>
+    </section>`);
+    }
   });
 
   $("pagos-contenido").innerHTML = secciones.join("");
@@ -210,6 +259,18 @@ $("pagos-contenido").addEventListener("click", async (e) => {
   const metodo = seccion && seccion.dataset.metodo;
   mensajePagos("");
 
+  if (accion === "alternar-anticipado") {
+    const id = Number(b.closest("[data-anticipado]").dataset.anticipado);
+    const a = anticipados.find((x) => x.movimiento_id === id);
+    if (!a) return;
+    b.disabled = true;
+    const r = a.estado === "Pagado"
+      ? await db.from("pagos_anticipados").delete().eq("movimiento_id", id).eq("mes", a.mes)
+      : await db.from("pagos_anticipados").upsert({ movimiento_id: id, mes: a.mes, monto: Number(a.monto), fecha_pago: hoy() },
+          { onConflict: "movimiento_id,mes" });
+    if (r.error) { b.disabled = false; return mensajePagos("No se guardó: " + r.error.message, "error"); }
+    return leerPagos();
+  }
   if (accion === "editar") { pagoEditando = pagoEditando === clavePago(f) ? null : clavePago(f); return dibujarPagos(); }
   if (accion === "cerrar") { pagoEditando = null; return dibujarPagos(); }
   if (accion === "guardar") return pagarConMonto(f, $("pago-monto").value);
