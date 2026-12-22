@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
   <!-- El ?v= obliga al celu a bajar la versión nueva: subilo en cada cambio -->
-  <link rel="stylesheet" href="estilos.css?v=10.0">
+  <link rel="stylesheet" href="estilos.css?v=11.0">
 </head>
 <body>
 
@@ -34,14 +34,13 @@
   </main>
 
   <!-- Pantalla de carga: lo primero que ves con la sesión abierta -->
+  <!-- Versión 11: el monto primero, las categorías que más usás a un toque y lo que cargás poco en "Más opciones" -->
   <main id="pantalla-carga" class="pantalla" hidden>
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
       <h1>Cargar</h1>
-      <!-- Versión 6: el mismo Disponible que en Inicio, de referencia mientras cargás -->
       <div class="dato-cabecera compacto">
-        <span>Podés gastar <button type="button" class="info" aria-label="Qué es Podés gastar" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Lo que tenés menos lo que ya tiene destino (fijos que faltan pagar y lo que pagás antes de cobrar). Es el mismo número que en Inicio.</span>
+        <span>Podés gastar</span>
         <strong id="carga-disponible">…</strong>
       </div>
     </header>
@@ -56,7 +55,7 @@
       </div>
 
       <div class="fila-monto">
-        <label class="crece">Monto
+        <label class="crece monto-grande">Monto
           <input type="text" id="monto" inputmode="decimal" autocomplete="off" placeholder="0" required>
         </label>
         <div class="segmentado chico" role="radiogroup" aria-label="Divisa">
@@ -75,92 +74,98 @@
       </div>
       <p id="monto-vista" class="vista-previa" aria-live="polite"></p>
 
+      <div class="campo-categoria">
+        <span class="etiqueta" id="etiqueta-categoria">Categoría</span>
+        <input type="hidden" id="categoria">
+        <!-- Versión 11: las que más usás, a un toque. "Otra…" abre el buscador de siempre. -->
+        <div id="categoria-chips" class="chips-cat" role="group" aria-labelledby="etiqueta-categoria"></div>
+        <div id="bloque-buscar-categoria" hidden>
+          <div class="combo">
+            <input type="search" id="categoria-buscar" autocomplete="off" placeholder="Elegí o escribí: sup, uber…" aria-label="Buscar categoría"
+              role="combobox" aria-controls="categoria-opciones" aria-expanded="false">
+            <button type="button" id="categoria-desplegar" class="combo-flecha" aria-label="Ver todas las categorías" aria-controls="categoria-opciones" aria-expanded="false"></button>
+          </div>
+          <div id="categoria-opciones" class="desplegable" role="listbox" aria-label="Categorías" hidden></div>
+        </div>
+      </div>
+
       <label>Detalle
         <input type="text" id="detalle" autocomplete="off" placeholder="Ej: Super" required>
       </label>
 
-      <div class="campo-categoria">
-        <label for="categoria-buscar">Categoría</label>
-        <input type="hidden" id="categoria">
-        <!-- Versión 6: desplegable y buscador a la vez. Tocás la flechita y ves todas; escribís y se filtran. -->
-        <div class="combo">
-          <input type="search" id="categoria-buscar" autocomplete="off" placeholder="Elegí o escribí: sup, uber…"
-            role="combobox" aria-controls="categoria-opciones" aria-expanded="false">
-          <button type="button" id="categoria-desplegar" class="combo-flecha" aria-label="Ver todas las categorías" aria-controls="categoria-opciones" aria-expanded="false"></button>
+      <!-- Versión 11: Hoy, Ayer u Otro día (abre el calendario) -->
+      <div class="campo-fecha" id="etiqueta-fecha">
+        <span class="etiqueta" id="texto-fecha">Fecha</span>
+        <div class="chips-cat" role="radiogroup" aria-labelledby="texto-fecha">
+          <input type="radio" name="cuando" id="cuando-hoy" value="hoy" checked><label for="cuando-hoy">Hoy</label>
+          <input type="radio" name="cuando" id="cuando-ayer" value="ayer"><label for="cuando-ayer">Ayer</label>
+          <input type="radio" name="cuando" id="cuando-otro" value="otro"><label for="cuando-otro">Otro día</label>
         </div>
-        <div id="categoria-opciones" class="desplegable" role="listbox" aria-label="Categorías" hidden></div>
+        <input type="date" id="fecha-inicio" aria-labelledby="texto-fecha" required hidden>
       </div>
 
-      <div class="segmentado" role="radiogroup" aria-label="Variable o fijo">
-        <input type="radio" name="fijo-variable" id="fv-variable" value="Variable" checked>
-        <label for="fv-variable">Variable</label>
-        <input type="radio" name="fijo-variable" id="fv-fijo" value="Fijo">
-        <label for="fv-fijo">Fijo</label>
-      </div>
+      <details class="mas-opciones" id="mas-opciones">
+        <summary>
+          <span class="crece"><b>Más opciones</b><small>Fijo o en cuotas, método de pago, esencial</small></span>
+        </summary>
+        <div class="contenido">
+          <div class="segmentado" role="radiogroup" aria-label="Variable o fijo">
+            <input type="radio" name="fijo-variable" id="fv-variable" value="Variable" checked>
+            <label for="fv-variable">Variable</label>
+            <input type="radio" name="fijo-variable" id="fv-fijo" value="Fijo">
+            <label for="fv-fijo">Fijo</label>
+          </div>
 
-      <!-- Método de pago: un variable va con Débito; un fijo elige entre los métodos -->
-      <input type="hidden" id="metodo-pago">
-      <p id="metodo-variable" class="metodo-fijo-texto">💳 Se paga con <b>Débito</b></p>
-      <fieldset id="bloque-fijo" hidden>
-        <span class="etiqueta">Método de pago</span>
-        <div id="metodo-opciones" class="segmentado chico" role="radiogroup" aria-label="Método de pago"></div>
-        <div class="segmentado chico" role="radiogroup" aria-label="Se repite o en cuotas">
-          <input type="radio" name="modalidad" id="mod-recurrente" value="Recurrente" checked>
-          <label for="mod-recurrente">Se repite</label>
-          <input type="radio" name="modalidad" id="mod-cuota" value="Cuota">
-          <label for="mod-cuota">En cuotas</label>
-        </div>
-      </fieldset>
+          <!-- Método de pago: un variable va con Débito; un fijo elige entre los métodos -->
+          <input type="hidden" id="metodo-pago">
+          <p id="metodo-variable" class="metodo-fijo-texto">💳 Se paga con <b>Débito</b></p>
+          <fieldset id="bloque-fijo" hidden>
+            <span class="etiqueta">Método de pago</span>
+            <div id="metodo-opciones" class="segmentado chico" role="radiogroup" aria-label="Método de pago"></div>
+            <div class="segmentado chico" role="radiogroup" aria-label="Se repite o en cuotas">
+              <input type="radio" name="modalidad" id="mod-recurrente" value="Recurrente" checked>
+              <label for="mod-recurrente">Se repite</label>
+              <input type="radio" name="modalidad" id="mod-cuota" value="Cuota">
+              <label for="mod-cuota">En cuotas</label>
+            </div>
+          </fieldset>
 
-      <label id="etiqueta-fecha">Fecha
-        <input type="date" id="fecha-inicio" required>
-      </label>
+          <!-- Solo para compras en cuotas (por ejemplo, con tarjeta de crédito) -->
+          <fieldset id="bloque-cuotas" class="bloque-cuotas" hidden>
+            <div class="dos-columnas">
+              <label>Cantidad de cuotas
+                <input type="text" id="cant-cuotas" inputmode="numeric" autocomplete="off" placeholder="Ej: 6">
+              </label>
+              <label>Último pago
+                <input type="date" id="fecha-fin">
+              </label>
+            </div>
+            <div class="segmentado chico" role="radiogroup" aria-label="El monto que escribiste es">
+              <input type="radio" name="monto-es" id="monto-es-cuota" value="cuota" checked>
+              <label for="monto-es-cuota">Monto por cuota</label>
+              <input type="radio" name="monto-es" id="monto-es-total" value="total">
+              <label for="monto-es-total">Monto total</label>
+            </div>
+            <p id="cuotas-vista" class="vista-previa" aria-live="polite"></p>
+          </fieldset>
 
-      <!-- Solo para compras en cuotas (por ejemplo, con tarjeta de crédito) -->
-      <fieldset id="bloque-cuotas" class="bloque-cuotas" hidden>
-        <div class="dos-columnas">
-          <label>Cantidad de cuotas
-            <input type="text" id="cant-cuotas" inputmode="numeric" autocomplete="off" placeholder="Ej: 6">
+          <label class="interruptor">
+            <input type="checkbox" id="esencial">
+            <span>Esencial</span>
           </label>
-          <label>Último pago
-            <input type="date" id="fecha-fin">
-          </label>
         </div>
-        <div class="segmentado chico" role="radiogroup" aria-label="El monto que escribiste es">
-          <input type="radio" name="monto-es" id="monto-es-cuota" value="cuota" checked>
-          <label for="monto-es-cuota">Monto por cuota</label>
-          <input type="radio" name="monto-es" id="monto-es-total" value="total">
-          <label for="monto-es-total">Monto total</label>
-        </div>
-        <p id="cuotas-vista" class="vista-previa" aria-live="polite"></p>
-      </fieldset>
-
-      <label class="interruptor">
-        <input type="checkbox" id="esencial">
-        <span>Esencial</span>
-      </label>
+      </details>
 
       <button type="submit" class="boton-principal" id="boton-guardar">Guardar</button>
       <button type="button" class="boton-chico" id="boton-cancelar-edicion" hidden>Cancelar edición</button>
+      <button type="button" class="boton-chico boton-borrar-mov" id="boton-borrar-mov" hidden>Borrar este movimiento</button>
       <p id="carga-mensaje" class="mensaje" aria-live="polite" hidden></p>
     </form>
-
-    <details class="tarjeta acordeon" data-recordar="movimientos-cargados">
-      <summary><h2>Movimientos cargados</h2></summary>
-      <div class="contenido">      <div class="segmentado chico" role="radiogroup" aria-label="Ordenar por">
-        <input type="radio" name="orden-ultimos" id="orden-carga" value="carga" checked>
-        <label for="orden-carga">Por fecha de carga</label>
-        <input type="radio" name="orden-ultimos" id="orden-fecha" value="fecha">
-        <label for="orden-fecha">Por fecha de gasto</label>
-      </div>
-      <p class="ayuda ayuda-lista" id="ayuda-orden"></p>
-      <ul id="lista-ultimos" class="lista"></ul>
-      <button type="button" class="boton-chico" id="boton-ver-mas">Ver más</button>
-      </div>
-    </details>
+    <p class="nota-al-pie">Lo que cargás queda en <button type="button" class="enlace" data-pantalla="movimientos">Movimientos</button>.</p>
   </main>
 
-  <!-- Pantalla de inicio: cómo viene el ciclo -->
+  <!-- Pantalla de inicio: cuánto puedo gastar -->
+  <!-- Versión 11: arriba Podés gastar (se toca para ver de dónde sale), Tengo y Comprometido, y tus categorías -->
   <main id="pantalla-inicio" class="pantalla" hidden>
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
@@ -169,123 +174,79 @@
         <select id="inicio-ciclo"></select>
       </label>
       <div class="dato-cabecera">
-        <span><span id="etiqueta-podes">Podés gastar</span> <button type="button" class="info" aria-label="Qué es Podés gastar" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Lo que tenés menos lo comprometido: los fijos que todavía no pagaste (atrasados incluidos) y lo que pagás antes de cobrar. Lo podés gastar sin quedarte corta.</span>
-        <strong id="n-me-queda">…</strong>
+        <button type="button" class="boton-podes" id="boton-podes" aria-controls="bloque-de-donde" aria-expanded="false">
+          <span><span id="etiqueta-podes">Podés gastar</span> <span class="chevron" aria-hidden="true">›</span></span>
+          <strong id="n-me-queda">…</strong>
+        </button>
         <b id="inicio-por-dia" class="por-dia" hidden></b>
         <small id="inicio-fechas"></small>
-      </div>
-      <!-- Versión 8: lo que debería haber en el banco -->
-      <div class="dato-cabecera dato-chico" id="dato-en-la-cuenta" hidden>
-        <span>Tengo <button type="button" class="info" aria-label="Qué es Tengo" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Toda tu plata, sumando todas tus cuentas (reservas y dólares incluidos). Tiene que coincidir con tus cuentas: si no coincide, te falta cargar algo o marcar un fijo.</span>
-        <strong id="n-en-la-cuenta">…</strong>
-        <span class="separador" aria-hidden="true">·</span>
-        <span>Comprometido</span>
-        <strong id="n-comprometido">…</strong>
       </div>
     </header>
 
     <p id="inicio-mensaje" class="mensaje error" hidden></p>
 
-    <section class="tarjeta sobre-cabecera">
-      <div class="numeros principales">
+    <!-- Tengo y Comprometido (solo en los ciclos donde los fijos se marcan) -->
+    <section class="tarjeta sobre-cabecera" id="dato-en-la-cuenta" hidden>
+      <div class="numeros dos-datos">
         <div class="numero">
-          <span>Ingresos</span>
-          <strong id="n-ingresos">…</strong>
+          <span>Tengo</span>
+          <strong id="n-en-la-cuenta">…</strong>
+          <small>todas tus cuentas</small>
         </div>
-        <div class="numero">
-          <span>Gastado <button type="button" class="info" aria-label="Qué es Gastado" aria-expanded="false">i</button></span>
-          <span class="globo" hidden>Lo que ya gastaste en el ciclo más tus fijos del ciclo (cuotas y lo que se repite), aunque todavía no se hayan debitado.</span>
-          <button type="button" class="numero-boton" id="boton-gastado" aria-controls="bloque-gastado" aria-expanded="false">
-            <strong id="n-gastado">…</strong><span class="ver" aria-hidden="true">Ver ›</span>
-          </button>
-        </div>
-      </div>
-      <!-- Versión 9: el ahorro va aparte, no es gasto -->
-      <p class="linea-ahorro" id="inicio-ahorro" hidden></p>
-      <div class="numeros secundarios separado">
-        <div class="numero">
-          <span>Presupuesto planificado <button type="button" class="info" aria-label="Qué es Presupuesto planificado" aria-expanded="false">i</button></span>
-          <span class="globo" hidden>Tus fijos del ciclo más lo que asignaste a las categorías con presupuesto.</span>
-          <strong id="n-si-o-si">…</strong>
-        </div>
-        <div class="numero">
-          <span>Libre para gastar este mes <button type="button" class="info" aria-label="Qué es Libre para gastar este mes" aria-expanded="false">i</button></span>
-          <span class="globo" hidden>Ingresos menos lo planificado: el pozo para todo lo demás. Es el mismo número que en Semanal.</span>
-          <strong id="n-libre">…</strong>
-        </div>
+        <button type="button" class="numero numero-enlace" data-pantalla="pagos">
+          <span>Comprometido</span>
+          <strong id="n-comprometido">…</strong>
+          <small id="comprometido-bajada">Ver</small>
+        </button>
       </div>
     </section>
 
-    <!-- Versión 8: fijos que faltan pagar y de dónde sale el Disponible -->
-    <button type="button" class="tarjeta aviso-pendientes" id="aviso-pendientes" data-pantalla="pagos" hidden>
-      <span class="crece"><b id="pendientes-titulo">Te faltan pagar fijos</b><small id="pendientes-bajada"></small></span>
-      <span class="flecha" aria-hidden="true">Ver ›</span>
-    </button>
-    <details class="tarjeta acordeon" id="bloque-de-donde" hidden>
-      <summary><h2>De dónde sale Podés gastar</h2></summary>
-      <div class="contenido">
-        <div class="cuenta">
-          <div class="fila"><span>Arrancaste con</span><strong id="dd-saldo">…</strong></div>
-          <div class="fila"><span>+ Ingresos</span><strong id="dd-ingresos">…</strong></div>
-          <div class="fila"><span>− Fijos ya pagados</span><strong id="dd-pagados">…</strong></div>
-          <div class="fila"><span>− Variables gastados</span><strong id="dd-variables">…</strong></div>
-          <div class="fila"><span>− Ahorro (variable)</span><strong id="dd-ahorro">…</strong></div>
-          <div class="fila total"><span>= Tengo</span><strong id="dd-cuenta">…</strong></div>
-          <div class="fila falta"><span>− Comprometido</span><strong id="dd-pendientes">…</strong></div>
-          <div class="fila total marca"><span>= Podés gastar</span><strong id="dd-disponible">…</strong></div>
-          <p class="ayuda" id="dd-por-dia" hidden></p>
-        </div>
-        <!-- Versión 9: si En la cuenta no coincide con tus cuentas, lo ajustás desde acá -->
-        <div id="bloque-ajustar" hidden>
-          <button type="button" class="boton-chico" id="boton-ajustar">Ajustar con lo que tengo hoy</button>
-          <form id="form-ajustar" class="form-ajustar" hidden>
-            <label>¿Cuánto tenés hoy, sumando todas tus cuentas?
-              <input type="text" id="ajustar-tengo" inputmode="decimal" autocomplete="off" placeholder="Ej: 1.010.000">
-            </label>
-            <p class="ayuda">Bancos, Mercado Pago (reservas incluidas) y dólares pasados a pesos. La app corrige con cuánto arrancaste el ciclo para que Tengo dé lo mismo. No toca ningún movimiento.</p>
-            <button type="submit" class="boton-principal">Ajustar</button>
-          </form>
-          <p id="ajustar-mensaje" class="mensaje" aria-live="polite" hidden></p>
-        </div>
-      </div>
-    </details>
-
-    <!-- Versión 6, paso 2: el detalle de lo gastado, al tocar el número -->
-    <section class="tarjeta" id="bloque-gastado" hidden>
+    <section class="tarjeta" id="bloque-de-donde" hidden>
       <div class="barra">
-        <h2>Lo gastado</h2>
-        <button type="button" class="boton-chico" id="boton-cerrar-gastado">Cerrar</button>
+        <h2>De dónde sale Podés gastar</h2>
+        <button type="button" class="boton-chico" id="boton-cerrar-de-donde">Cerrar</button>
       </div>
-      <div class="segmentado chico" role="radiogroup" aria-label="Ordenar lo gastado">
-        <input type="radio" name="orden-gastado" id="og-tipo" value="tipo" checked>
-        <label for="og-tipo">Por tipo</label>
-        <input type="radio" name="orden-gastado" id="og-fecha" value="fecha">
-        <label for="og-fecha">Por fecha</label>
-        <input type="radio" name="orden-gastado" id="og-monto" value="monto">
-        <label for="og-monto">Por monto</label>
+      <div class="cuenta">
+        <div class="fila"><span>Arrancaste con</span><strong id="dd-saldo">…</strong></div>
+        <div class="fila"><span>+ Ingresos</span><strong id="dd-ingresos">…</strong></div>
+        <div class="fila"><span>− Fijos ya pagados</span><strong id="dd-pagados">…</strong></div>
+        <div class="fila"><span>− Variables gastados</span><strong id="dd-variables">…</strong></div>
+        <div class="fila"><span>− Ahorro (variable)</span><strong id="dd-ahorro">…</strong></div>
+        <div class="fila total"><span>= Tengo</span><strong id="dd-cuenta">…</strong></div>
+        <div class="fila falta"><span>− Comprometido</span><strong id="dd-pendientes">…</strong></div>
+        <div class="fila total marca"><span>= Podés gastar</span><strong id="dd-disponible">…</strong></div>
+        <p class="ayuda" id="dd-por-dia" hidden></p>
       </div>
-      <ul id="lista-gastado" class="lista"></ul>
+      <!-- Versión 9: si Tengo no coincide con tus cuentas, lo ajustás desde acá -->
+      <div id="bloque-ajustar" hidden>
+        <button type="button" class="boton-chico" id="boton-ajustar">Ajustar con lo que tengo hoy</button>
+        <form id="form-ajustar" class="form-ajustar" hidden>
+          <label>¿Cuánto tenés hoy, sumando todas tus cuentas?
+            <input type="text" id="ajustar-tengo" inputmode="decimal" autocomplete="off" placeholder="Ej: 1.010.000">
+          </label>
+          <p class="ayuda">Bancos, Mercado Pago (reservas incluidas) y dólares pasados a pesos. La app corrige con cuánto arrancaste el ciclo para que Tengo dé lo mismo. No toca ningún movimiento.</p>
+          <button type="submit" class="boton-principal">Ajustar</button>
+        </form>
+        <p id="ajustar-mensaje" class="mensaje" aria-live="polite" hidden></p>
+      </div>
     </section>
+
+    <!-- Versión 9: el ahorro va aparte, no es gasto -->
+    <p class="linea-ahorro suelta" id="inicio-ahorro" hidden></p>
 
     <p id="alerta-desconocidos" class="alerta" role="status" hidden></p>
 
-    <!-- Versión 6: la dona muestra fijos contra variables -->
-    <button type="button" class="tarjeta tarjeta-dona" id="tarjeta-dona" data-pantalla="analisis">
-      <span id="inicio-dona" class="dona" role="img" aria-label="Sin datos"></span>
-      <span class="dona-texto">
-        <span class="mini">Fijos y variables</span>
-        <span id="inicio-dona-leyenda" class="leyenda-dona"></span>
-        <span class="ver-mas">Ver el dashboard →</span>
-      </span>
-    </button>
-
-    <!-- Versión 6: gasto por categoría (antes "Reservas por categoría", en Semanal), siempre abierto -->
+    <!-- Versión 11: cada categoría con "Gastaste $X de $Y · Te quedan $Z" -->
     <section class="tarjeta">
-      <h2>Gasto por categoría</h2>
-      <p class="ayuda ayuda-lista">Gastos variables del ciclo. Primero las categorías con presupuesto. Tocá una para ver sus gastos.</p>
-      <ul id="inicio-reservas" class="lista semanas reservas"></ul>
+      <div class="barra">
+        <h2>Tus categorías</h2>
+        <small class="suave">solo variables</small>
+      </div>
+      <ul id="inicio-reservas" class="lista cats"></ul>
+      <div id="inicio-sin-limite" class="sin-limite" hidden>
+        <strong>Sin límite este mes</strong>
+        <div id="sin-limite-lista" class="sin-limite-lista"></div>
+      </div>
     </section>
 
     <section class="tarjeta" id="bloque-reserva" hidden>
@@ -348,7 +309,6 @@
     </details>
   </main>
 
-  <!-- Pantalla semanal: el pozo de cada semana -->
   <!-- Versión 6, paso 4: el analista (sin IA): alertas, hábitos y simulador de metas -->
   <main id="pantalla-analista" class="pantalla" hidden>
     <header class="cabecera">
@@ -396,55 +356,41 @@
     </form>
   </main>
 
-  <main id="pantalla-semanal" class="pantalla" hidden>
+  <!-- Versión 11: Movimientos. La lista que antes estaba abajo de Cargar, con buscador y filtros. -->
+  <main id="pantalla-movimientos" class="pantalla" hidden>
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
-      <h1>Semanal</h1>
-      <label class="selector-ciclo"><span class="oculto">Ciclo</span>
-        <select id="semanal-ciclo"></select>
+      <h1>Movimientos</h1>
+      <label class="buscador"><span class="oculto">Buscar</span>
+        <input type="search" id="mov-buscar" autocomplete="off" placeholder="Buscar: super, uber, Netflix…">
       </label>
+      <div class="filtros" role="radiogroup" aria-label="Qué mostrar">
+        <input type="radio" name="mov-filtro" id="mf2-todos" value="todos" checked><label for="mf2-todos">Todos</label>
+        <input type="radio" name="mov-filtro" id="mf2-variables" value="variables"><label for="mf2-variables">Variables</label>
+        <input type="radio" name="mov-filtro" id="mf2-fijos" value="fijos"><label for="mf2-fijos">Fijos</label>
+        <input type="radio" name="mov-filtro" id="mf2-ingresos" value="ingresos"><label for="mf2-ingresos">Ingresos</label>
+        <input type="radio" name="mov-filtro" id="mf2-ahorro" value="ahorro"><label for="mf2-ahorro">Ahorro</label>
+      </div>
+      <p class="bajada" id="mov-bajada"></p>
     </header>
-
-    <p id="semanal-mensaje" class="mensaje error" hidden></p>
-
-    <section class="tarjeta sobre-cabecera">
-      <div class="numero destacado">
-        <span>Libre para gastar este mes <button type="button" class="info" aria-label="Qué es Libre para gastar este mes" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Ingresos menos tus fijos y menos lo que reservaste para las categorías con presupuesto. Es el pozo para todo lo demás.</span>
-        <strong id="n-libre-ciclo">…</strong>
-      </div>
-      <div class="numero separado">
-        <span>Disponible semanal <button type="button" class="info" aria-label="Qué es Disponible semanal" aria-expanded="false">i</button></span>
-        <span class="globo" hidden>Lo libre para gastar dividido en 5 semanas.</span>
-        <strong id="n-por-semana">…</strong>
-      </div>
-    </section>
-
-    <!-- Versión 6: el pozo se ve siempre abierto, semana por semana -->
-    <section class="tarjeta">
-      <h2>Pozo semanal</h2>
-      <p class="ayuda ayuda-lista">Todo lo que no tiene categoría con presupuesto. Tocá una semana para ver sus gastos.</p>
-      <ul id="lista-semanas" class="lista semanas"></ul>
-    </section>
-
-    <section class="tarjeta" id="bloque-semana" hidden>
-      <h2 id="titulo-semana">Gastos</h2>
-      <ul id="lista-semana" class="lista"></ul>
-    </section>
+    <p id="mov-mensaje" class="mensaje" aria-live="polite" hidden></p>
+    <div id="mov-lista" class="mov-lista"></div>
+    <button type="button" class="boton-chico boton-ancho" id="mov-ver-mas" hidden>Ver más</button>
   </main>
 
-  <!-- Pantalla Tarjeta (antes Cuotas): suscripciones y cuotas con tarjeta, y cuánto margen tengo -->
+  <!-- Versión 11: Cuotas que te quedan (antes Tarjeta). Se abre desde Presupuesto.
+       Lo que pagás este mes con tarjeta ahora está en Fijos. -->
   <main id="pantalla-cuotas" class="pantalla" hidden>
     <header class="cabecera">
-      <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
-      <h1>Tarjeta</h1>
-      <p class="bajada">Lo que pagás con tarjeta (BBVA y Mercado Crédito) en el ciclo en curso.</p>
+      <button type="button" class="volver" data-pantalla="ciclo" aria-label="Volver a Presupuesto">‹</button>
+      <h1>Cuotas que te quedan</h1>
+      <p class="bajada">Tus compras en cuotas, mes a mes.</p>
     </header>
 
     <p id="cuotas-mensaje" class="mensaje error" hidden></p>
 
     <!-- Versión 7: Cuotas pasa a ser Tarjeta. Arriba, lo que pagás este mes con tarjeta. -->
-    <section class="tarjeta sobre-cabecera">
+    <section class="tarjeta" hidden>
       <div class="numero destacado">
         <span>Total con tarjeta este mes <button type="button" class="info" aria-label="Qué es Total con tarjeta" aria-expanded="false">i</button></span>
         <span class="globo" hidden>Suscripciones (fijos recurrentes) más las cuotas de este ciclo, pagadas con cualquier tarjeta.</span>
@@ -462,15 +408,15 @@
       </div>
     </section>
 
-    <div id="por-metodo"></div>
+    <div id="por-metodo" hidden></div>
 
-    <section class="tarjeta">
+    <section class="tarjeta sobre-cabecera">
       <div class="numeros">
         <div class="numero">
           <span>Te falta pagar en cuotas <button type="button" class="info" aria-label="Qué es lo que falta pagar en cuotas" aria-expanded="false">i</button></span>
           <span class="globo" hidden>Todo lo que te falta pagar de tus cuotas, desde este mes hasta la última. Tocá el número para ver cada una.</span>
           <button type="button" class="numero-boton" id="boton-comprometido" aria-controls="bloque-tus-cuotas" aria-expanded="false">
-            <strong id="n-comprometido">…</strong><span class="ver" aria-hidden="true">Ver ›</span>
+            <strong id="n-falta-cuotas">…</strong><span class="ver" aria-hidden="true">Ver ›</span>
           </button>
         </div>
         <div class="numero">
@@ -499,11 +445,11 @@
     </section>
   </main>
 
-  <!-- Versión 8: Fijos del mes. Se marcan como pagados (ya no se descuentan solos) -->
+  <!-- Versión 8: Fijos (antes Fijos del mes). Se marcan como pagados (ya no se descuentan solos) -->
   <main id="pantalla-pagos" class="pantalla" hidden>
     <header class="cabecera">
       <button type="button" class="hambur" aria-label="Abrir el menú" aria-controls="cajon" aria-expanded="false"><span></span></button>
-      <h1>Fijos del mes</h1>
+      <h1>Fijos</h1>
       <div class="dato-cabecera">
         <span>Te falta pagar</span>
         <strong id="n-falta-pagar">…</strong>
@@ -524,24 +470,14 @@
       <div class="ciclo-actual" id="ciclo-bajada"></div>
     </header>
 
-    <!-- Versión 5: botón grande para empezar un ciclo cuando cobrás -->
-    <button type="button" class="tarjeta boton-nuevo-ciclo" id="boton-nuevo-ciclo">
-      <span class="mas" aria-hidden="true">+</span>
-      <span class="crece">
-        <b>Empezar un ciclo nuevo</b>
-        <small>¿Cobraste? Cargá el día, el dólar y cómo repartís la plata.</small>
-      </span>
-      <span class="flecha" aria-hidden="true">›</span>
-    </button>
+    <!-- Versión 11: los datos del ciclo en curso, con un botón para corregirlos -->
+    <section class="tarjeta sobre-cabecera datos-ciclo" id="datos-ciclo" hidden>
+      <div class="fila"><span>Arrancaste con</span><strong id="cd-saldo">…</strong></div>
+      <div class="fila"><span>Ingresos</span><strong id="cd-ingresos">…</strong></div>
+      <div class="fila"><span>Dólar del ciclo</span><strong id="cd-dolar">…</strong></div>
+      <button type="button" class="boton-chico" id="boton-corregir-ciclo">Corregir</button>
+    </section>
     <p id="ciclo-aviso" class="mensaje ok" aria-live="polite" hidden></p>
-    <button type="button" class="tarjeta boton-nuevo-ciclo" data-pantalla="pagos">
-      <span class="mas" aria-hidden="true">✓</span>
-      <span class="crece">
-        <b>Fijos del mes</b>
-        <small>Marcá lo que ya pagaste.</small>
-      </span>
-      <span class="flecha" aria-hidden="true">›</span>
-    </button>
 
     <form id="form-ciclo" class="tarjeta" novalidate hidden>
       <div class="barra">
@@ -588,11 +524,11 @@
           <summary>Ver cuáles son</summary>
           <ul id="reparto-lista-fijos" class="lista"></ul>
         </details>
-        <div class="fila total"><span>Disponible para repartir</span><strong id="reparto-disponible">…</strong></div>
+        <div class="fila total"><span>Para repartir</span><strong id="reparto-disponible">…</strong></div>
         <p id="reparto-ayuda" class="ayuda ayuda-lista"></p>
       </section>
 
-      <h2>Presupuesto por categoría</h2>
+      <h2 id="titulo-presupuesto-cat">Presupuesto por categoría</h2>
       <p id="presupuesto-origen" class="ayuda"></p>
       <div id="campos-presupuesto" class="campos-presupuesto"></div>
       <p class="total-presupuesto">Total: <strong id="presupuesto-total">$ 0,00</strong></p>
@@ -602,8 +538,13 @@
       <p id="ciclo-mensaje" class="mensaje" aria-live="polite" hidden></p>
     </form>
 
-    <details class="tarjeta acordeon" data-recordar="tus-fijos">
-      <summary><h2>Tus fijos</h2></summary>
+    <button type="button" class="tarjeta fila-hub" id="hub-categorias">
+      <span class="crece"><b>Categorías</b><small>Cuánto querés gastar en cada una este ciclo</small></span>
+      <span class="flecha" aria-hidden="true">›</span>
+    </button>
+
+    <details class="tarjeta acordeon hub" data-recordar="tus-fijos">
+      <summary><span class="crece"><h2>Tus fijos</h2><small>Lo que se repite todos los meses, por débito y tarjeta</small></span></summary>
       <div class="contenido">
       <!-- Versión 6: cuotas contra recurrentes; tocar una porción filtra la lista -->
       <div class="grafico-dona">
@@ -674,29 +615,21 @@
       <p id="fijo-mensaje" class="mensaje" aria-live="polite" hidden></p>
     </form>
 
-    <!-- Versión 7: tus variables del ciclo en curso, con la misma lógica que Tus fijos -->
-    <details class="tarjeta acordeon" data-recordar="tus-variables">
-      <summary><h2>Tus variables</h2></summary>
-      <div class="contenido">
-        <div class="grafico-dona">
-          <div id="dona-tus-variables" class="dona-svg"></div>
-          <ul id="leyenda-tus-variables" class="leyenda-lista tocable"></ul>
-        </div>
-        <p class="ayuda ayuda-lista" id="ayuda-tus-variables">Los gastos variables del ciclo en curso. Tocá una categoría para ver solo esos.</p>
-        <ul id="lista-tus-variables" class="lista"></ul>
-      </div>
-    </details>
+    <button type="button" class="tarjeta fila-hub" data-pantalla="cuotas">
+      <span class="crece"><b>Cuotas que te quedan</b><small>Tus compras en cuotas, mes a mes</small></span>
+      <span class="flecha" aria-hidden="true">›</span>
+    </button>
 
-    <details class="tarjeta acordeon" data-recordar="tus-ciclos">
-      <summary><h2>Historial de ciclos</h2></summary>
+    <details class="tarjeta acordeon hub" data-recordar="tus-ciclos">
+      <summary><span class="crece"><h2>Ciclos anteriores</h2><small>Para corregir el dólar o el presupuesto de otro ciclo</small></span></summary>
       <div class="contenido">
         <p class="ayuda ayuda-lista">Tocá uno para corregir su dólar o su presupuesto.</p>
         <ul id="lista-ciclos" class="lista ciclos"></ul>
       </div>
     </details>
 
-    <details class="tarjeta acordeon" data-recordar="categorias">
-      <summary><h2><span aria-hidden="true">⚙️</span> Categorías</h2></summary>
+    <details class="tarjeta acordeon hub" data-recordar="categorias">
+      <summary><span class="crece"><h2>Ajustes</h2><small>Crear o renombrar categorías</small></span></summary>
       <div class="contenido">
         <button type="button" class="boton-chico" id="boton-nueva-categoria">+ Nueva</button>
       <p class="ayuda ayuda-lista">Tocá una para cambiarle el nombre, el emoji o si tiene presupuesto.</p>
@@ -731,15 +664,24 @@
       <p id="categoria-mensaje" class="mensaje" aria-live="polite" hidden></p>
     </form>
 
+    <!-- Versión 5: empezar un ciclo cuando cobrás (versión 11: al final, con la pregunta) -->
+    <button type="button" class="tarjeta boton-nuevo-ciclo" id="boton-nuevo-ciclo">
+      <span class="crece">
+        <b>¿Cobraste?</b>
+        <small>Cargá el día, el dólar y cómo repartís la plata.</small>
+      </span>
+      <span class="boton-principal chico-inline">Empezar ciclo nuevo</span>
+    </button>
+
   </main>
 
   <!-- Menú: atajos abajo, botón redondo para cargar y menú lateral con todas las pantallas -->
   <div id="menu" hidden>
     <nav class="barra-abajo" aria-label="Atajos">
       <button type="button" data-pantalla="inicio"><span class="ico" aria-hidden="true">🏠</span>Inicio</button>
-      <button type="button" data-pantalla="semanal"><span class="ico" aria-hidden="true">🗓️</span>Semanal</button>
+      <button type="button" data-pantalla="pagos"><span class="ico" aria-hidden="true">✅</span>Fijos</button>
       <span class="hueco" aria-hidden="true"></span>
-      <button type="button" data-pantalla="cuotas"><span class="ico" aria-hidden="true">💳</span>Tarjeta</button>
+      <button type="button" data-pantalla="movimientos"><span class="ico" aria-hidden="true">📋</span>Movimientos</button>
       <button type="button" data-pantalla="ciclo"><span class="ico" aria-hidden="true">🔄</span>Presupuesto</button>
     </nav>
     <button type="button" class="fab" data-pantalla="carga" aria-label="Cargar un movimiento">+</button>
@@ -754,11 +696,10 @@
       <p class="grupo">Día a día</p>
       <button type="button" data-pantalla="carga"><i aria-hidden="true">➕</i>Cargar</button>
       <button type="button" data-pantalla="inicio"><i aria-hidden="true">🏠</i>Inicio</button>
-      <button type="button" data-pantalla="semanal"><i aria-hidden="true">🗓️</i>Semanal</button>
-      <button type="button" data-pantalla="pagos"><i aria-hidden="true">✅</i>Fijos del mes</button>
+      <button type="button" data-pantalla="pagos"><i aria-hidden="true">✅</i>Fijos</button>
+      <button type="button" data-pantalla="movimientos"><i aria-hidden="true">📋</i>Movimientos</button>
       <p class="grupo">Mirar</p>
       <button type="button" data-pantalla="analisis"><i aria-hidden="true">🍩</i>Dashboard</button>
-      <button type="button" data-pantalla="cuotas"><i aria-hidden="true">💳</i>Tarjeta</button>
       <button type="button" data-pantalla="analista"><i aria-hidden="true">🔎</i>Analista</button>
       <p class="grupo">Ordenar</p>
       <button type="button" data-pantalla="ciclo"><i aria-hidden="true">🔄</i>Presupuesto</button>
@@ -767,18 +708,18 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js?v=10.0"></script>
-  <script src="montos.js?v=10.0"></script>
-  <script src="app.js?v=10.0"></script>
-  <script src="ciclo.js?v=10.0"></script>
-  <script src="fijos.js?v=10.0"></script>
-  <script src="categorias.js?v=10.0"></script>
-  <script src="inicio.js?v=10.0"></script>
-  <script src="semanal.js?v=10.0"></script>
-  <script src="cuotas.js?v=10.0"></script>
-  <script src="dona.js?v=10.0"></script>
-  <script src="analisis.js?v=10.0"></script>
-  <script src="analista.js?v=10.0"></script>
-  <script src="pagos.js?v=10.0"></script>
+  <script src="config.js?v=11.0"></script>
+  <script src="montos.js?v=11.0"></script>
+  <script src="app.js?v=11.0"></script>
+  <script src="ciclo.js?v=11.0"></script>
+  <script src="fijos.js?v=11.0"></script>
+  <script src="categorias.js?v=11.0"></script>
+  <script src="inicio.js?v=11.0"></script>
+  <script src="movimientos.js?v=11.0"></script>
+  <script src="cuotas.js?v=11.0"></script>
+  <script src="dona.js?v=11.0"></script>
+  <script src="analisis.js?v=11.0"></script>
+  <script src="analista.js?v=11.0"></script>
+  <script src="pagos.js?v=11.0"></script>
 </body>
 </html>

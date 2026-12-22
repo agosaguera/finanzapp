@@ -1,5 +1,5 @@
 // =====================================================================
-// Versión 8: Fijos del mes
+// Versión 8: Fijos (antes "Fijos del mes"; en la versión 11 suma lo de Tarjeta)
 // Los fijos ya no se descuentan solos: cada ciclo aparecen pendientes y
 // los marcás cuando los pagás. Lee la vista fijos_del_ciclo y guarda en
 // pagos_fijos (sql/9-fijos-a-marcar.sql).
@@ -74,7 +74,7 @@ function montoDe(f) {
   return f.estado === "Pagado" ? Number(f.monto_pagado_ars) : Number(f.monto_ars);
 }
 
-function filaPago(f, atrasado) {
+function filaPago(f, atrasado, etiqueta) {
   const pagado = f.estado === "Pagado";
   // Versión 10: ya lo pagaste antes de cobrar (en el ciclo anterior): solo se muestra
   if (f.anticipado) return `
@@ -90,7 +90,7 @@ function filaPago(f, atrasado) {
   const sub = pagado ? `Pagado el ${fechaCorta(f.fecha_pago)}` +
       (Number(f.monto_pagado) !== Number(f.monto) ? ` · ${formatearMonto(Number(f.monto_pagado), f.divisa)}` : "")
     : atrasado ? `De ${etiquetaCiclo(f.ciclo, f.ciclo_inicio).replace(/^Ciclo\s+/i, "")} · ${escapar(f.metodo_pago)}`
-    : textoVence(f);
+    : (etiqueta ? etiqueta + " · " : "") + textoVence(f);
   const abierto = pagoEditando === clave;
   let html = `
     <li class="pago ${pagado ? "pagado" : ""} ${atrasado ? "atrasado" : ""}" data-clave="${escapar(clave)}">
@@ -134,10 +134,17 @@ function filaProximo(f) {
         aria-label="${pagado ? "Desmarcar" : "Marcar como pagado"}: ${escapar(f.detalle)}" aria-pressed="${pagado}">${pagado ? "✓" : ""}</button>
       <div class="crece">
         <strong>${escapar(f.detalle)}</strong>
-        <small>${pagado ? `Pagado el ${fechaCorta(f.fecha_pago)}` : "Pendiente"}${f.divisa === "USD" ? " · " + formatearMonto(Number(f.monto), "USD") : ""}</small>
+        <small>${pagado ? `Pagado el ${fechaCorta(f.fecha_pago)}` : `Resumen ${escapar(f.metodo_pago)} de ${escapar(nombreMes(f.mes))}`}${f.divisa === "USD" ? " · " + formatearMonto(Number(f.monto), "USD") : ""}</small>
       </div>
       <span class="importe">${formatearPesos(Number(pagado ? f.monto_pagado_ars : f.monto_ars))}</span>
     </li>`;
+}
+
+// Versión 11: "Por pagar" arriba y "Ya pagaste" plegado por grupo (Débito y cada resumen)
+const gruposAbiertos = new Set(); // los grupos de "Ya pagaste" que dejaste abiertos
+
+function nombreMes(iso) {
+  return new Date(iso + "T12:00:00").toLocaleString("es-AR", { month: "long" });
 }
 
 function dibujarPagos() {
@@ -148,7 +155,7 @@ function dibujarPagos() {
   const falta = [...del, ...atrasados, ...anticipados].filter((f) => f.estado === "Pendiente").reduce((t, f) => t + Number(f.monto_ars), 0);
   const pagado = [...del, ...anticipados].filter((f) => f.estado === "Pagado").reduce((t, f) => t + Number(f.monto_pagado_ars), 0);
   ponerNumero("n-falta-pagar", falta);
-  $("pagos-bajada").textContent = `Pagado ${formatearPesos(pagado)} · ${etiquetaCiclo(pagosCiclo.nombre, pagosCiclo.fecha_inicio)}`;
+  $("pagos-bajada").textContent = `Pagaste ${formatearPesos(pagado)} de ${formatearPesos(pagado + falta)}`;
   $("barra-pagado").style.width = (pagado + falta > 0 ? Math.round((pagado / (pagado + falta)) * 100) : 0) + "%";
 
   if (!pagosCiclo.fijos_a_marcar) {
@@ -167,56 +174,92 @@ function dibujarPagos() {
       <ul class="lista pagos">${atrasados.map((f) => filaPago(f, true)).join("")}</ul>
     </section>`);
 
-  const debito = del.filter((f) => f.metodo_pago === "Débito");
+  const mesActual = nombreMes(pagosCiclo.fecha_inicio);
+  const metodos = [...new Set([...del, ...anticipados].filter((f) => f.metodo_pago !== "Débito").map((f) => f.metodo_pago))].sort();
+  const suma = (xs, campo) => xs.reduce((t, f) => t + Number(f[campo]), 0);
+
+  // ---- Por pagar
+  const partes = [];
+  const debPend = del.filter((f) => f.metodo_pago === "Débito" && f.estado === "Pendiente");
+  if (debPend.length) partes.push(`<ul class="lista pagos">${debPend.map((f) => filaPago(f, false, "Débito")).join("")}</ul>`);
+  metodos.forEach((m) => {
+    const pend = del.filter((f) => f.metodo_pago === m && f.estado === "Pendiente");
+    if (pend.length) {
+      const total = del.filter((f) => f.metodo_pago === m).length;
+      partes.push(`
+      <div class="grupo-pendiente" data-metodo="${escapar(m)}">
+        <div class="cabeza-grupo">
+          <div class="crece"><b>Resumen ${escapar(m)} de ${escapar(mesActual)}</b>
+            <small>${pend.length === total ? `${total} línea${total === 1 ? "" : "s"}` : `Faltan ${pend.length} de ${total} líneas`}</small></div>
+          <strong class="importe">${formatearPesos(suma(pend, "monto_ars"))}</strong>
+        </div>
+        <ul class="lista pagos">${pend.map((f) => filaPago(f, false)).join("")}</ul>
+        <button type="button" class="boton-principal" data-accion="pagar-resumen">Pagué el resumen</button>
+        <div class="atajos-resumen">
+          <button type="button" class="enlace" data-accion="agregar">+ Agregar cuota o suscripción</button>
+          <button type="button" class="enlace" data-accion="editar-lineas">Editar líneas</button>
+        </div>
+      </div>`);
+    }
+    const proxPend = anticipados.filter((f) => f.metodo_pago === m && f.estado === "Pendiente");
+    if (proxPend.length) partes.push(`<ul class="lista pagos">${proxPend.map(filaProximo).join("")}</ul>`);
+  });
   secciones.push(`
     <section class="tarjeta">
-      <h2>Débito</h2>
-      <p class="ayuda ayuda-lista">Tocá el círculo cuando lo pagues. Si vino otro monto, tocá el monto.</p>
-      <ul class="lista pagos">${debito.length ? debito.map((f) => filaPago(f, false)).join("") : '<li class="vacio">No hay fijos por débito este ciclo.</li>'}</ul>
+      <h2>Por pagar</h2>
+      ${partes.length ? partes.join("") : '<p class="vacio">No te falta pagar nada este ciclo.</p>'}
     </section>`);
 
-  // Un bloque por tarjeta, con el total del resumen
-  // Versión 10: los cargos del resumen que vence antes del próximo cobro y pagás
-  // antes de cobrar (dólares y seguro de retiro) van en el bloque de su tarjeta
-  const metodos = [...new Set([...del, ...anticipados].filter((f) => f.metodo_pago !== "Débito").map((f) => f.metodo_pago))].sort();
+  // ---- Ya pagaste: un grupo plegado por Débito y por cada resumen
+  const grupos = [];
+  const grupo = (clave, titulo, sub, total, cuerpo, metodo) => `
+      <details class="grupo-pagado" data-grupo="${escapar(clave)}"${metodo ? ` data-metodo="${escapar(metodo)}"` : ""}${gruposAbiertos.has(clave) ? " open" : ""}>
+        <summary>
+          <span class="circulo listo" aria-hidden="true">✓</span>
+          <span class="crece"><b>${escapar(titulo)}</b><small>${sub}</small></span>
+          <strong class="importe">${formatearPesos(total)}</strong>
+        </summary>
+        ${cuerpo}
+      </details>`;
+  const ultimaFecha = (xs) => xs.map((f) => f.fecha_pago).filter(Boolean).sort().pop();
+
+  const debPag = del.filter((f) => f.metodo_pago === "Débito" && f.estado === "Pagado");
+  if (debPag.length) {
+    const nombres = debPag.map((f) => f.detalle);
+    const sub = escapar(nombres.slice(0, 3).join(", ")) + (nombres.length > 3 ? ` y ${nombres.length - 3} más` : "");
+    grupos.push(grupo("debito", "Débito", sub, suma(debPag, "monto_pagado_ars"),
+      `<ul class="lista pagos">${debPag.map((f) => filaPago(f, false)).join("")}</ul>`));
+  }
   metodos.forEach((m) => {
     const lineas = del.filter((f) => f.metodo_pago === m);
-    const delProximo = anticipados.filter((f) => f.metodo_pago === m);
-    const pendientes = lineas.filter((f) => f.estado === "Pendiente");
-    const total = lineas.reduce((t, f) => t + montoDe(f), 0);
-    if (lineas.length) {
-    const todo = !pendientes.length;
-    secciones.push(`
-    <section class="tarjeta resumen-tarjeta ${todo ? "pagado" : ""}" data-metodo="${escapar(m)}">
-      <div class="cabeza-resumen">
-        <div class="crece"><h2>Resumen ${escapar(m)} de ${escapar(new Date(pagosCiclo.fecha_inicio + "T12:00:00").toLocaleString("es-AR", { month: "long" }))}</h2>
-          <small>${todo ? "Pagado" : pendientes.length === lineas.length ? "Pendiente" : `Faltan ${pendientes.length} de ${lineas.length}`} · ${lineas.length} línea${lineas.length === 1 ? "" : "s"}</small></div>
-        <strong class="importe">${formatearPesos(total)}</strong>
-      </div>
-      <ul class="lista pagos">${lineas.map((f) => filaPago(f, false)).join("")}</ul>
-      <div class="atajos-resumen">
-        <button type="button" class="enlace" data-accion="agregar">+ Agregar cuota o suscripción</button>
-        <button type="button" class="enlace" data-accion="editar-lineas">Editar líneas</button>
-      </div>
-      <button type="button" class="${todo ? "boton-chico boton-ancho" : "boton-principal"}" data-accion="${todo ? "deshacer-resumen" : "pagar-resumen"}">
-        ${todo ? "✓ Resumen pagado · Deshacer" : "Pagué el resumen"}</button>
-    </section>`);
+    const pag = lineas.filter((f) => f.estado === "Pagado");
+    if (pag.length) {
+      const todo = pag.length === lineas.length;
+      const fecha = ultimaFecha(pag);
+      const sub = todo ? `${lineas.length} línea${lineas.length === 1 ? "" : "s"}${fecha ? ` · pagado el ${fechaCorta(fecha)}` : ""}`
+        : `${pag.length} de ${lineas.length} líneas pagadas`;
+      grupos.push(grupo("res|" + m, `Resumen ${m} de ${mesActual}`, sub, suma(pag, "monto_pagado_ars"), `
+        <ul class="lista pagos">${pag.map((f) => filaPago(f, false)).join("")}</ul>
+        ${todo ? '<button type="button" class="boton-chico boton-ancho" data-accion="deshacer-resumen">Deshacer: el resumen no está pagado</button>' : ""}
+        <div class="atajos-resumen">
+          <button type="button" class="enlace" data-accion="agregar">+ Agregar cuota o suscripción</button>
+          <button type="button" class="enlace" data-accion="editar-lineas">Editar líneas</button>
+        </div>`, m));
     }
-    // El próximo resumen: solo las líneas que pagás antes de cobrar, en su propia tarjeta
-    if (delProximo.length) {
-      const mes = new Date(delProximo[0].mes + "T12:00:00").toLocaleString("es-AR", { month: "long" });
-      const faltan = delProximo.filter((f) => f.estado === "Pendiente").length;
-      secciones.push(`
-    <section class="tarjeta resumen-tarjeta ${faltan ? "" : "pagado"}">
-      <div class="cabeza-resumen">
-        <div class="crece"><h2>Resumen ${escapar(m)} de ${escapar(mes)}</h2>
-          <small>${faltan ? `Faltan ${faltan} de ${delProximo.length}` : "Pagado"} · ${delProximo.length} línea${delProximo.length === 1 ? "" : "s"}</small></div>
-        <strong class="importe">${formatearPesos(delProximo.reduce((t, f) => t + Number(f.estado === "Pagado" ? f.monto_pagado_ars : f.monto_ars), 0))}</strong>
-      </div>
-      <ul class="lista pagos">${delProximo.map(filaProximo).join("")}</ul>
-    </section>`);
+    const proxPag = anticipados.filter((f) => f.metodo_pago === m && f.estado === "Pagado");
+    if (proxPag.length) {
+      const fecha = ultimaFecha(proxPag);
+      grupos.push(grupo("prox|" + m, `Resumen ${m} de ${nombreMes(proxPag[0].mes)}`,
+        `${proxPag.length} línea${proxPag.length === 1 ? "" : "s"}${fecha ? ` · pagado el ${fechaCorta(fecha)}` : ""}`,
+        suma(proxPag, "monto_pagado_ars"), `<ul class="lista pagos">${proxPag.map(filaProximo).join("")}</ul>`, m));
     }
   });
+  if (grupos.length) secciones.push(`
+    <section class="tarjeta">
+      <h2>Ya pagaste</h2>
+      <div class="grupos-pagados">${grupos.join("")}</div>
+      <p class="ayuda ayuda-lista">Tocá un grupo para ver sus líneas o corregir un monto.</p>
+    </section>`);
 
   $("pagos-contenido").innerHTML = secciones.join("");
   const primera = $("pagos-contenido").querySelector(".tarjeta");
@@ -224,6 +267,13 @@ function dibujarPagos() {
   const inp = $("pago-monto");
   if (inp) { inp.focus(); inp.select(); }
 }
+
+// Recordar qué grupos de "Ya pagaste" quedaron abiertos (se redibuja al marcar)
+$("pagos-contenido").addEventListener("toggle", (e) => {
+  const d = e.target.closest && e.target.closest("details[data-grupo]");
+  if (!d || d !== e.target) return;
+  if (d.open) gruposAbiertos.add(d.dataset.grupo); else gruposAbiertos.delete(d.dataset.grupo);
+}, true);
 
 // ------------------------------------------------------------- guardar
 

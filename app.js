@@ -67,7 +67,7 @@ function mostrar(pantalla) {
   $("pantalla-carga").hidden = pantalla !== "carga";
   $("pantalla-ciclo").hidden = pantalla !== "ciclo";
   $("pantalla-inicio").hidden = pantalla !== "inicio";
-  $("pantalla-semanal").hidden = pantalla !== "semanal";
+  $("pantalla-movimientos").hidden = pantalla !== "movimientos";
   $("pantalla-cuotas").hidden = pantalla !== "cuotas";
   $("pantalla-analisis").hidden = pantalla !== "analisis";
   $("pantalla-analista").hidden = pantalla !== "analista";
@@ -82,7 +82,7 @@ function mostrar(pantalla) {
   if (pantalla === "carga") cargarDisponible();
   if (pantalla === "ciclo") abrirCiclo();
   if (pantalla === "inicio") abrirInicio();
-  if (pantalla === "semanal") abrirSemanal();
+  if (pantalla === "movimientos") abrirMovimientos();
   if (pantalla === "cuotas") abrirCuotas();
   if (pantalla === "analisis") abrirAnalisis();
   if (pantalla === "analista") abrirAnalista();
@@ -186,6 +186,7 @@ async function cargarListas() {
   emojis = Object.fromEntries(cats.data.filter((c) => c.emoji).map((c) => [c.nombre, c.emoji]));
   categoriasActivas = cats.data.filter((c) => c.activa);
   dibujarOpcionesCategoria();
+  cargarFrecuentes();
   // Si estaba elegida antes de leer los emojis, se muestra con su emoji
   if ($("categoria").value) $("categoria-buscar").value = conEmoji($("categoria").value);
   // Fijos: botones con cada método (ninguno elegido de entrada)
@@ -238,7 +239,51 @@ function elegirCategoria(nombre) {
   $("categoria").value = nombre || "";
   $("categoria-buscar").value = nombre ? conEmoji(nombre) : "";
   cerrarDesplegable();
+  if (nombre) $("bloque-buscar-categoria").hidden = true;
+  dibujarChipsCategoria();
 }
+
+// Versión 11: las categorías que más usás, a un toque (de los últimos 90 días).
+// Si la elegida no está entre ellas, aparece primera. "Otra…" abre el buscador.
+let frecuentes = { Gasto: [], Ingreso: [] };
+
+async function cargarFrecuentes() {
+  const { data, error } = await db.from("movimientos").select("categoria, tipo")
+    .eq("fijo_variable", "Variable").gte("fecha_inicio", sumarDias(hoy(), -90)).limit(2000);
+  if (error) return;
+  const activas = new Set(categoriasActivas.map((c) => c.nombre));
+  ["Gasto", "Ingreso"].forEach((tipo) => {
+    const cuenta = new Map();
+    data.filter((m) => m.tipo === tipo && activas.has(m.categoria))
+      .forEach((m) => cuenta.set(m.categoria, (cuenta.get(m.categoria) || 0) + 1));
+    frecuentes[tipo] = [...cuenta].sort((a, b) => b[1] - a[1]).map(([n]) => n).slice(0, tipo === "Gasto" ? 5 : 3);
+  });
+  dibujarChipsCategoria();
+}
+
+function dibujarChipsCategoria() {
+  const cont = $("categoria-chips");
+  if (!cont) return;
+  const elegida = $("categoria").value;
+  const lista = [...(frecuentes[valorDe("tipo")] || [])];
+  if (elegida && !lista.includes(elegida)) lista.unshift(elegida);
+  const buscando = !$("bloque-buscar-categoria").hidden;
+  cont.innerHTML = lista.map((n) => `<button type="button" class="chip-cat" data-nombre="${escapar(n)}" aria-pressed="${n === elegida}">${escapar(conEmoji(n))}</button>`).join("") +
+    `<button type="button" class="chip-cat otra" data-otra="1" aria-expanded="${buscando}">Otra…</button>`;
+}
+
+$("categoria-chips").addEventListener("click", (e) => {
+  const b = e.target.closest(".chip-cat");
+  if (!b) return;
+  if (b.dataset.otra) {
+    const abrir = $("bloque-buscar-categoria").hidden;
+    $("bloque-buscar-categoria").hidden = !abrir;
+    dibujarChipsCategoria();
+    if (abrir) { $("categoria-buscar").value = ""; $("categoria-buscar").focus(); abrirDesplegable(true); }
+    return;
+  }
+  elegirCategoria(b.dataset.nombre);
+});
 
 // Versión 6: la lista de categorías es un desplegable. Se abre con la flechita
 // (muestra todas) o al escribir (muestra las que coinciden), y se cierra al elegir.
@@ -344,7 +389,9 @@ function actualizarBloqueFijo() {
   actualizarMetodo();
   const cuotas = enCuotas();
   $("bloque-cuotas").hidden = !cuotas;
-  $("etiqueta-fecha").firstChild.textContent = cuotas ? "Primera cuota" : "Fecha";
+  $("texto-fecha").textContent = cuotas ? "Primera cuota" : "Fecha";
+  // Versión 11: si es fijo, "Más opciones" queda abierto para elegir método y cuotas
+  if (fijo) $("mas-opciones").open = true;
   actualizarColorTipo();
   actualizarVistaCuotas();
 }
@@ -354,8 +401,28 @@ document.querySelectorAll('input[name="fijo-variable"], input[name="modalidad"],
 // Versión 6: Ingreso usa otro lila (más claro) para distinguirlo de Gasto a simple vista
 function actualizarColorTipo() {
   $("form-carga").classList.toggle("modo-ingreso", valorDe("tipo") === "Ingreso");
+  dibujarChipsCategoria();
 }
 document.querySelectorAll('input[name="tipo"]').forEach((r) => r.addEventListener("change", actualizarColorTipo));
+
+// Versión 11: la fecha con Hoy, Ayer u Otro día (que muestra el calendario)
+function ponerFecha(iso) {
+  $("fecha-inicio").value = iso;
+  const cual = iso === hoy() ? "hoy" : iso === sumarDias(hoy(), -1) ? "ayer" : "otro";
+  marcarRadio("cuando", cual);
+  $("fecha-inicio").hidden = cual !== "otro";
+}
+document.querySelectorAll('input[name="cuando"]').forEach((r) => r.addEventListener("change", () => {
+  const cual = valorDe("cuando");
+  $("fecha-inicio").hidden = cual !== "otro";
+  if (cual === "hoy") $("fecha-inicio").value = hoy();
+  if (cual === "ayer") $("fecha-inicio").value = sumarDias(hoy(), -1);
+  if (cual === "otro") {
+    $("fecha-inicio").focus();
+    try { $("fecha-inicio").showPicker(); } catch (e) { /* no todos los navegadores lo tienen */ }
+  }
+  $("fecha-inicio").dispatchEvent(new Event("change"));
+}));
 
 function cantidadCuotas() {
   const n = Number(String($("cant-cuotas").value).trim());
@@ -427,6 +494,7 @@ $("form-carga").addEventListener("submit", async (e) => {
   if (fechaFin && fechaFin < fechaInicio) return mensaje("El último pago no puede ser antes de la primera cuota.", "error");
   if (tipo === "Gasto" && !$("metodo-pago").value) {
     $("metodo-opciones").classList.add("invalido");
+    $("mas-opciones").open = true;
     $("metodo-opciones").scrollIntoView({ behavior: "smooth", block: "center" });
     return mensaje("Falta el método de pago: tocá con qué lo pagás.", "error");
   }
@@ -465,8 +533,8 @@ $("form-carga").addEventListener("submit", async (e) => {
   if (cuotas) { $("cant-cuotas").value = ""; $("fecha-fin").value = ""; }
   actualizarVistaMonto();
   actualizarVistaCuotas();
-  cargarUltimos();
   cargarDisponible();
+  cargarFrecuentes();
   $("monto").focus();
 });
 
@@ -482,110 +550,6 @@ async function cargarDisponible() {
   const x = data.find((r) => r.en_curso) || data[0];
   ponerNumero("carga-disponible", x.me_queda, "Sin datos");
 }
-
-// ------------------------------------------------------------- últimos
-
-let cuantosUltimos = 10;
-
-// Versión 6: tacho de basura (rojo por CSS) en vez de la cruz
-const TACHO = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
-
-// Encabezado de cada día: "Hoy", "Ayer" o "jueves 3/12" (con año si no es este)
-function tituloDia(iso) {
-  if (iso === hoy()) return "Hoy";
-  if (iso === sumarDias(hoy(), -1)) return "Ayer";
-  const d = new Date(iso + "T12:00:00");
-  const dia = d.toLocaleDateString("es-AR", { weekday: "long" });
-  const [a, m, dd] = iso.split("-");
-  return `${dia.charAt(0).toUpperCase() + dia.slice(1)} ${Number(dd)}/${Number(m)}${a === hoy().slice(0, 4) ? "" : "/" + a}`;
-}
-
-// Versión 6: "Cargados hoy", "Cargados el jueves 3/12", "Gastos de ayer", "Gastos del jueves 3/12"
-function tituloGrupo(iso, porFecha) {
-  const t = tituloDia(iso);
-  const relativo = t === "Hoy" || t === "Ayer";
-  const dia = relativo ? t.toLowerCase() : t.charAt(0).toLowerCase() + t.slice(1);
-  if (porFecha) return relativo ? `Gastos de ${dia}` : `Gastos del ${dia}`;
-  return relativo ? `Cargados ${dia}` : `Cargados el ${dia}`;
-}
-
-// Día en que lo cargaste, en hora argentina
-function diaDeCarga(marca) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date(marca));
-}
-
-async function cargarUltimos() {
-  const { data, error } = await db
-    .from("movimientos")
-    .select("id, detalle, monto, divisa, categoria, fecha_inicio, marca_temporal")
-    .order(valorDe("orden-ultimos") === "fecha" ? "fecha_inicio" : "marca_temporal", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(cuantosUltimos);
-  const ul = $("lista-ultimos");
-  if (error) {
-    ul.innerHTML = '<li class="vacio">No pude leer los últimos movimientos.</li>';
-    return;
-  }
-  if (!data.length) {
-    ul.innerHTML = '<li class="vacio">Sin datos todavía.</li>';
-    return;
-  }
-  $("boton-ver-mas").hidden = data.length < cuantosUltimos;
-  // Versión 5: primero la fecha y debajo todo lo de ese día
-  const porFecha = valorDe("orden-ultimos") === "fecha";
-  $("ayuda-orden").textContent = porFecha
-    ? "Agrupados por el día del gasto. Tocá uno para editarlo."
-    : "Agrupados por el día en que los cargaste. Tocá uno para editarlo.";
-  const dias = [];
-  data.forEach((m) => {
-    const dia = porFecha ? m.fecha_inicio : diaDeCarga(m.marca_temporal);
-    if (!dias.length || dias[dias.length - 1].dia !== dia) dias.push({ dia, items: [] });
-    dias[dias.length - 1].items.push(m);
-  });
-  ul.innerHTML = dias.map(({ dia, items }) => `
-    <li class="dia">
-      <span>${tituloGrupo(dia, porFecha)}</span>
-      <small>${items.length} movimiento${items.length === 1 ? "" : "s"}</small>
-    </li>` + items.map((m) => `
-    <li class="${m.id === editandoId ? "elegida" : ""}">
-      <div class="crece editable" data-id="${m.id}" role="button" tabindex="0">
-        <strong>${escapar(m.detalle)}</strong>
-        <small>${escapar(conEmoji(m.categoria))}${porFecha ? "" : " · gasto del " + (m.fecha_inicio.slice(0, 4) === hoy().slice(0, 4) ? fechaCorta(m.fecha_inicio) : fechaLarga(m.fecha_inicio))}</small>
-      </div>
-      <span class="importe">${formatearMonto(Number(m.monto), m.divisa)}</span>
-      <button type="button" class="boton-borrar" data-id="${m.id}" aria-label="Borrar ${escapar(m.detalle)}">${TACHO}</button>
-    </li>`).join("")).join("");
-}
-
-// Ordenar por cuándo lo cargaste o por la fecha del gasto
-document.querySelectorAll('input[name="orden-ultimos"]').forEach((r) => r.addEventListener("change", () => {
-  cuantosUltimos = 10;
-  cargarUltimos();
-}));
-
-$("boton-ver-mas").addEventListener("click", () => {
-  cuantosUltimos += 15;
-  cargarUltimos();
-});
-
-$("lista-ultimos").addEventListener("click", async (e) => {
-  const editar = e.target.closest(".editable");
-  if (editar) return editarMovimiento(Number(editar.dataset.id));
-  const boton = e.target.closest(".boton-borrar");
-  if (!boton) return;
-  const nombre = boton.closest("li").querySelector("strong").textContent;
-  if (!confirm(`¿Borrar "${nombre}"? No se puede deshacer.`)) return;
-  const { error } = await db.from("movimientos").delete().eq("id", Number(boton.dataset.id));
-  if (error) return mensaje("No se borró: " + error.message, "error");
-  if (Number(boton.dataset.id) === editandoId) salirDeEdicion();
-  mensaje(`Borrado: ${nombre}`, "ok");
-  cargarUltimos();
-});
-
-$("lista-ultimos").addEventListener("keydown", (e) => {
-  const editar = e.target.closest(".editable");
-  if (editar && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); editarMovimiento(Number(editar.dataset.id)); }
-});
 
 // ------------------------------------------------------------- editar
 
@@ -615,22 +579,22 @@ async function editarMovimiento(id) {
   $("detalle").value = m.detalle;
   elegirCategoria(m.categoria); // sirve aunque la categoría esté desactivada
   ponerMetodo(m.metodo_pago || "");
-  $("fecha-inicio").value = m.fecha_inicio;
+  ponerFecha(m.fecha_inicio);
   $("fecha-fin").value = cuota ? m.fecha_fin || "" : "";
   $("cant-cuotas").value = cuota && m.fecha_fin ? mesesEntre(m.fecha_inicio, m.fecha_fin) + 1 : "";
   $("esencial").checked = !!m.esencial;
   actualizarBloqueFijo();
   actualizarVistaMonto();
+  $("mas-opciones").open = m.fijo_variable === "Fijo" || !!m.esencial;
   $("boton-guardar").textContent = "Guardar cambios";
   $("boton-cancelar-edicion").hidden = false;
+  $("boton-borrar-mov").hidden = false;
   $("aviso-edicion").textContent = m.fijo_variable === "Fijo"
     ? `Editando: ${m.detalle}. Ojo: cambiar el monto acá cambia todos los meses. Para un aumento desde ahora, usá Presupuesto → Tus fijos.` +
       (cuota ? " El monto es por cuota." : "")
     : `Editando: ${m.detalle}`;
   $("aviso-edicion").hidden = false;
   $("carga-mensaje").hidden = true;
-  document.querySelectorAll("#lista-ultimos li").forEach((li) =>
-    li.classList.toggle("elegida", li.querySelector(".editable")?.dataset.id === String(id)));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -651,11 +615,12 @@ function salirDeEdicion() {
   editandoId = null;
   $("boton-guardar").textContent = "Guardar";
   $("boton-cancelar-edicion").hidden = true;
+  $("boton-borrar-mov").hidden = true;
   $("aviso-edicion").hidden = true;
   $("metodo-opciones").classList.remove("invalido");
   $("monto").value = "";
   $("detalle").value = "";
-  $("fecha-inicio").value = hoy();
+  ponerFecha(hoy());
   $("fecha-fin").value = "";
   $("cant-cuotas").value = "";
   finRecurrente = null;
@@ -665,7 +630,7 @@ function salirDeEdicion() {
   $("esencial").checked = false;
   actualizarBloqueFijo();
   actualizarVistaMonto();
-  document.querySelectorAll("#lista-ultimos li.elegida").forEach((li) => li.classList.remove("elegida"));
+  $("mas-opciones").open = false;
 }
 
 $("boton-cancelar-edicion").addEventListener("click", () => {
@@ -673,14 +638,25 @@ $("boton-cancelar-edicion").addEventListener("click", () => {
   $("carga-mensaje").hidden = true;
 });
 
+// Versión 11: borrar desde la edición (antes era el tacho de la lista)
+$("boton-borrar-mov").addEventListener("click", async () => {
+  if (!editandoId) return;
+  const nombre = $("detalle").value.trim() || "este movimiento";
+  if (!confirm(`¿Borrar "${nombre}"? No se puede deshacer.`)) return;
+  const { error } = await db.from("movimientos").delete().eq("id", editandoId);
+  if (error) return mensaje("No se borró: " + error.message, "error");
+  salirDeEdicion();
+  mensaje(`Borrado: ${nombre}`, "ok");
+  cargarDisponible();
+});
+
 // ------------------------------------------------------------- arranque
 
 async function iniciar() {
   mostrar("carga");
-  $("fecha-inicio").value = hoy();
+  ponerFecha(hoy());
   actualizarBloqueFijo();
   await cargarListas();
-  cargarUltimos();
 }
 
 (async () => {

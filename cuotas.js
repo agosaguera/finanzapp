@@ -1,5 +1,6 @@
 // =====================================================================
-// Pantalla Tarjeta (antes Cuotas; paso 8, rearmada en las versiones 6 y 7)
+// Cuotas que te quedan (antes Tarjeta y Cuotas; paso 8, rearmada en las versiones 6, 7 y 11).
+// Versión 11: se abre desde Presupuesto; lo que pagás este mes con tarjeta ahora está en Fijos.
 // Versión 7, arriba: lo que pagás este ciclo con tarjeta (todo método que no
 // sea Débito): suscripciones (fijos recurrentes) + cuotas, en total y por método.
 // Lee cuotas_vigentes y resumen_cuotas del paso 3, y el método de pago de
@@ -52,7 +53,7 @@ async function abrirCuotas() {
 function mostrarResumenCuotas(r, cuotas) {
   // Si no hay ciclo en curso la vista no trae fila: lo calculo con lo que hay
   const comprometido = r ? r.total_comprometido : cuotas.reduce((t, c) => t + Number(c.total_restante), 0);
-  ponerNumero("n-comprometido", comprometido);
+  ponerNumero("n-falta-cuotas", comprometido);
   ponerNumero("n-cuota-mes", r ? r.cuota_este_mes : null, "Sin datos");
   ponerNumero("n-margen", r ? r.margen : null, "Sin datos");
 
